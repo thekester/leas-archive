@@ -48,6 +48,7 @@
     button, input { font: inherit; }
     a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #ffc94a; outline-offset: 3px; }
     .shell { width: min(1190px, calc(100% - 32px)); margin: 0 auto; }
+    body.search-active .shell { width: min(1540px, calc(100% - 40px)); }
     .top { padding: 18px 0 13px; }
     .brand-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
     .brand { margin: 0; color: var(--ink); font-size: clamp(2.15rem, 5vw, 2.85rem); font-weight: 780; letter-spacing: -.045em; line-height: 1.05; }
@@ -107,6 +108,9 @@
     .catalog-heading h2 { margin: 0; font-size: 1.2rem; }
     #count { color: var(--muted); font-size: .9rem; }
     .result-browser { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .catalog-search { display: flex; gap: 9px; margin: 0 0 16px; }
+    .catalog-search input { flex: 1; min-width: 0; padding: 10px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-strong); color: var(--ink); }
+    .catalog-search button { padding: 9px 16px; border: 0; border-radius: 7px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
     .filter-panel { padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
     .filter-panel h3 { margin: 0 0 12px; font-size: 1rem; }
     .filter-field { display: block; margin: 0 0 12px; }
@@ -116,11 +120,14 @@
     .filter-panel button:hover, .pagination button:not(:disabled):hover { background: var(--accent-hover); }
     .filter-note { margin: 12px 0 0; color: var(--muted); font-size: .82rem; }
     .book-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-    .book { min-width: 0; padding: 14px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-    .book h3 { margin: 0 0 2px; font-size: 1rem; line-height: 1.35; }
-    .book .authors, .book .description, .book .subjects { margin: 0; color: var(--muted); font-size: .9rem; }
-    .book .year, .book .source-note { margin: 5px 0 0; color: var(--muted); font-size: .82rem; }
-    .book .description { padding-top: 6px; }
+    .book { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 18px; min-width: 0; padding: 16px 18px; border: 1px solid var(--panel-strong); border-radius: 9px; background: var(--panel); box-shadow: 0 4px 14px #0002; }
+    :root[data-theme="light"] .book { border-color: var(--line); }
+    .book-cover { width: 108px; height: 156px; display: grid; place-items: center; overflow: hidden; border-radius: 7px; background: var(--panel-strong); color: var(--muted); text-align: center; font-size: .76rem; }
+    .book-cover img { width: 100%; height: 100%; object-fit: contain; }
+    .book h3 { margin: 0 0 2px; font-size: 1.08rem; line-height: 1.35; }
+    .book .authors, .book .description, .book .subjects { margin: 0; color: var(--muted); font-size: .92rem; }
+    .book .year, .book .source-note, .book .publisher { margin: 5px 0 0; color: var(--muted); font-size: .86rem; }
+    .book .description { padding-top: 9px; color: var(--ink); }
     .book .subjects { padding-top: 7px; font-size: .82rem; }
     .book-links { display: flex; gap: 13px; margin-top: 9px; font-size: .88rem; font-weight: 650; }
     .book-links a { color: #85cafa; }
@@ -165,14 +172,21 @@
       .side-nav h2 { width: 100%; margin-top: 6px; }
       .side-group a { padding: 4px 9px; }
       .result-browser { grid-template-columns: 1fr; }
+      body.search-active .shell { width: min(100% - 22px, 1190px); }
+      .book { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 12px; }
+      .book-cover { width: 76px; height: 112px; }
+      .book h3 { font-size: .98rem; }
       .panel { padding: 15px; }
     }
+    body.search-active .side-nav, body.search-active .panels, body.search-active .share-panel { display: none; }
+    body.search-active .layout { grid-template-columns: minmax(0, 1fr); }
+    body.search-active #english { display: none; }
     @media (prefers-reduced-motion: no-preference) {
       dialog[open] { animation: arrive .18s ease-out; }
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
@@ -256,7 +270,7 @@
           <div class="column">
             <section class="panel search-panel" id="recherche" aria-labelledby="search-title">
               <h2 id="search-title">Recherche dans le catalogue</h2>
-              <p>Recherche locale, puis consultation d’Open Library pour élargir les résultats aux livres signalés en accès complet public.</p>
+              <p>Recherche locale et consultation des notices publiques d’Open Library. Chaque fiche précise si une édition numérique publique est signalée.</p>
               <form id="search-form" role="search">
                 <label class="visually-hidden" for="query">Mots-clés</label>
                 <input id="query" name="q" type="search" placeholder="Titre, auteur, ISBN, sujet…" autocomplete="off">
@@ -290,6 +304,11 @@
 
         <section class="catalog-section" id="catalogue" aria-labelledby="catalogue-title">
           <div class="catalog-heading"><h2 id="catalogue-title">Résultats de recherche</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
+          <form class="catalog-search" id="catalog-search-form" role="search">
+            <label class="visually-hidden" for="catalog-query">Rechercher dans le catalogue</label>
+            <input id="catalog-query" type="search" placeholder="Titre, auteur, sujet…" autocomplete="off">
+            <button type="submit">Rechercher</button>
+          </form>
           <div class="result-browser">
             <form class="filter-panel" id="filters-form" aria-label="Filtrer les résultats">
               <h3>Affiner</h3>
@@ -316,7 +335,7 @@
                 </select>
               </label>
               <button type="submit">Appliquer les filtres</button>
-              <p class="filter-note">Le format de fichier n’est pas indiqué ici : ce site n’héberge pas de fichiers.</p>
+              <p class="filter-note">Les notices peuvent décrire un livre sans fichier numérique libre. Consulte la fiche source pour son état d’accès.</p>
             </form>
             <div class="results-main">
               <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
@@ -327,7 +346,7 @@
               </nav>
             </div>
           </div>
-          <p class="catalog-note">Les recherches Open Library sont limitées aux notices qu’Open Library signale en accès complet public. Ce statut ne garantit pas les droits de réutilisation dans tous les pays ; vérifie la fiche source. Lea’s Archive ne copie ni n’héberge les fichiers.</p>
+          <p class="catalog-note">Les fiches Open Library sont des métadonnées publiques, pas des fichiers hébergés ici. La disponibilité numérique dépend de chaque édition et le statut d’accès de la fiche source ; aucun fichier n’est copié ni hébergé par Lea’s Archive.</p>
         </section>
 
         <section class="panel" id="english" lang="en" style="margin-top: 18px">

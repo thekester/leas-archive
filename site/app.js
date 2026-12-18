@@ -1,10 +1,12 @@
 ﻿const forms = [
   document.querySelector("#search-form"),
   document.querySelector("#top-search-form"),
+  document.querySelector("#catalog-search-form"),
 ];
 const queryInputs = [
   document.querySelector("#query"),
   document.querySelector("#top-query"),
+  document.querySelector("#catalog-query"),
 ];
 const filtersForm = document.querySelector("#filters-form");
 const sortFilter = document.querySelector("#sort-filter");
@@ -95,9 +97,7 @@ function updateCount(total, loaded) {
     return;
   }
   const resultLabel = `${total} résultat${total === 1 ? "" : "s"} parmi ${loaded} notice${loaded === 1 ? "" : "s"} chargée${loaded === 1 ? "" : "s"}`;
-  const remoteLabel = remoteTotal > remoteCount
-    ? ` · Open Library : ${remoteCount} chargées sur ${remoteTotal} correspondances`
-    : remoteCount ? ` · ${remoteCount} Open Library` : "";
+  const remoteLabel = remoteCount ? ` · ${remoteCount} notices Open Library correspondantes` : "";
   count.textContent = `${resultLabel}${remoteLabel}`;
 }
 
@@ -123,12 +123,29 @@ function renderResults() {
   } else {
     for (const book of pageItems) {
       const card = element("article", "book");
-      card.append(element("h3", "", book.title));
-      card.append(element("p", "authors", book.authors || "Auteur non renseigné"));
-      if (book.year) card.append(element("p", "year", String(book.year)));
-      card.append(element("p", "description", book.description));
-      if (book.subjects?.length) card.append(element("p", "subjects", book.subjects.join(" · ")));
-      if (book.sourceNote) card.append(element("p", "source-note", book.sourceNote));
+      const cover = element("div", "book-cover");
+      if (book.coverId && /^\d+$/.test(String(book.coverId))) {
+        const image = document.createElement("img");
+        image.src = `https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg?default=false`;
+        image.alt = `Couverture de ${book.title}`;
+        image.loading = "lazy";
+        image.onerror = () => {
+          image.remove();
+          cover.textContent = "Couverture non disponible";
+        };
+        cover.append(image);
+      } else {
+        cover.textContent = "Couverture non disponible";
+      }
+      card.append(cover);
+      const details = element("div", "book-details");
+      details.append(element("h3", "", book.title));
+      const facts = [book.authors || "Auteur non renseigné", book.year].filter(Boolean);
+      details.append(element("p", "authors", facts.join(" · ")));
+      if (book.publisher) details.append(element("p", "publisher", `Éditeur : ${book.publisher}`));
+      if (book.description) details.append(element("p", "description", book.description));
+      if (book.subjects?.length) details.append(element("p", "subjects", book.subjects.join(" · ")));
+      if (book.sourceNote) details.append(element("p", "source-note", book.sourceNote));
 
       const links = element("div", "book-links");
       const source = element("a", "", book.sourceLabel || "Lire chez OpenStax");
@@ -143,14 +160,15 @@ function renderResults() {
         license.rel = "noopener noreferrer";
         links.append(license);
       }
-      card.append(links);
+      details.append(links);
+      card.append(details);
       results.append(card);
     }
   }
 
   if (remoteTotal > remoteCount && externalSearchUrl) {
-    const note = element("p", "result-limit", `Open Library annonce ${remoteTotal} correspondances ; les ${remoteCount} premières notices accessibles sont chargées ici.`);
-    const link = element("a", "", "Voir toute la recherche sur Open Library");
+    const note = element("p", "result-limit", `Open Library annonce ${remoteTotal.toLocaleString("fr-FR")} correspondances avant affinage ; Lea’s Archive a chargé ${remoteCount} notices correspondantes parmi les 100 premières consultées.`);
+    const link = element("a", "", "Continuer la recherche sur Open Library");
     link.href = externalSearchUrl;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -179,7 +197,7 @@ function localMatchesFor(term) {
 
 function openLibrarySearchUrl(term) {
   const url = new URL("https://openlibrary.org/search");
-  url.searchParams.set("q", `${term} AND ebook_access:public`);
+  url.searchParams.set("q", term);
   return url.href;
 }
 
@@ -192,17 +210,38 @@ function sanitizeQuery(value) {
     .slice(0, 120);
 }
 
-function openLibraryRecords(docs) {
+function openLibraryRecords(docs, term) {
+  const terms = normalize(term).split(/\s+/).filter(Boolean);
   return docs
-    .filter((doc) => doc.ebook_access === "public" && doc.title && doc.key)
+    .filter((doc) => {
+      if (!doc.title || !doc.key) return false;
+      const searchable = normalize([
+        doc.title,
+        ...(doc.author_name || []),
+        ...(doc.publisher || []),
+        ...(doc.subject || []),
+        ...(doc.first_sentence || []),
+      ].join(" "));
+      return terms.every((part) => searchable.includes(part));
+    })
     .map((doc) => ({
       title: doc.title,
       authors: Array.isArray(doc.author_name) ? doc.author_name.slice(0, 3).join(", ") : "",
       year: doc.first_publish_year,
+      publisher: Array.isArray(doc.publisher) ? doc.publisher.slice(0, 2).join(", ") : "",
+      coverId: doc.cover_i,
       languages: Array.isArray(doc.language) ? doc.language : [],
-      description: "Open Library signale un accès complet public à une édition. Vérifie la fiche et les droits applicables avant toute réutilisation.",
-      subjects: [],
-      sourceNote: "Open Library · accès complet signalé",
+      description: Array.isArray(doc.first_sentence)
+        ? doc.first_sentence.slice(0, 2).join(" ")
+        : (typeof doc.first_sentence === "string" ? doc.first_sentence : ""),
+      subjects: Array.isArray(doc.subject) ? doc.subject.slice(0, 5) : [],
+      sourceNote: doc.ebook_access === "public"
+        ? "Open Library · accès numérique public signalé"
+        : doc.ebook_access === "borrowable"
+          ? "Open Library · emprunt numérique selon disponibilité"
+          : doc.ebook_access === "printdisabled"
+            ? "Open Library · accès numérique contrôlé"
+            : "Open Library · notice de catalogue, aucun accès numérique public signalé",
       sourceType: "openlibrary",
       source: `https://openlibrary.org${doc.key}`,
       sourceLabel: "Fiche Open Library",
@@ -248,6 +287,7 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   const term = sanitizeQuery(rawTerm);
   const runId = ++activeSearch;
   currentQuery = term;
+  document.body.classList.toggle("search-active", Boolean(term));
   currentPage = updateUrl ? 1 : currentPage;
   const requestedPage = currentPage;
   if (activeController) activeController.abort();
@@ -281,8 +321,8 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   const timeout = window.setTimeout(() => controller.abort(), 9000);
   lastOpenLibraryRequest = Date.now();
   const apiUrl = new URL("https://openlibrary.org/search.json");
-  apiUrl.searchParams.set("q", `${term} AND ebook_access:public`);
-  apiUrl.searchParams.set("fields", "key,title,author_name,first_publish_year,ebook_access,language");
+  apiUrl.searchParams.set("q", term);
+  apiUrl.searchParams.set("fields", "key,title,author_name,first_publish_year,ebook_access,language,cover_i,publisher,first_sentence,subject");
   apiUrl.searchParams.set("limit", "100");
 
   try {
@@ -295,7 +335,7 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
     if (runId !== activeSearch) return;
 
     const localTitles = new Set(localMatches.map((book) => normalize(book.title)));
-    const remote = openLibraryRecords(Array.isArray(data.docs) ? data.docs : [])
+    const remote = openLibraryRecords(Array.isArray(data.docs) ? data.docs : [], term)
       .filter((book) => !localTitles.has(normalize(book.title)));
     rawResults = [...localMatches, ...remote];
     remoteCount = remote.length;
@@ -322,10 +362,10 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   }
 }
 
-for (const form of forms) {
+for (const [index, form] of forms.entries()) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    runSearch(form === forms[0] ? queryInputs[0].value : queryInputs[1].value);
+    runSearch(queryInputs[index].value);
   });
 }
 
