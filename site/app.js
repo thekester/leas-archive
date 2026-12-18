@@ -92,17 +92,8 @@ document.querySelectorAll("[data-search]").forEach((button) => {
   });
 });
 
-function closeNotice() {
-  try { localStorage.setItem("leas-archive-notice-seen-v2", "yes"); } catch { /* continue if storage is blocked */ }
-  noticeDialog.close();
-}
-
-noticeButton.addEventListener("click", closeNotice);
-try {
-  if (localStorage.getItem("leas-archive-notice-seen-v2") !== "yes") noticeDialog.showModal();
-} catch {
-  noticeDialog.showModal();
-}
+noticeButton.addEventListener("click", () => noticeDialog.close());
+noticeDialog.showModal();
 
 function applyTheme(theme) {
   const light = theme === "light";

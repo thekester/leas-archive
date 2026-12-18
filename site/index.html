@@ -16,8 +16,8 @@
       --ink: #e4e6e7;
       --muted: #aab2b8;
       --line: #3a4247;
-      --accent: #188bd0;
-      --accent-hover: #31a4e7;
+      --accent: #126da5;
+      --accent-hover: #0b5f91;
       --pill: #193d53;
       --warning: #514617;
       --warning-ink: #fff0a4;
@@ -32,8 +32,8 @@
       --ink: #20272b;
       --muted: #59656d;
       --line: #cbd3d9;
-      --accent: #0876b5;
-      --accent-hover: #005e95;
+      --accent: #075f94;
+      --accent-hover: #064c78;
       --pill: #dcecf6;
       --warning: #fff1ad;
       --warning-ink: #493c07;
@@ -43,7 +43,8 @@
     body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
     a { color: #87c9f1; text-underline-offset: 3px; }
     :root[data-theme="light"] a { color: #075f98; }
-    a:hover { color: var(--accent-hover); }
+    a:hover { color: #c5e7ff; }
+    :root[data-theme="light"] a:hover { color: #064c78; }
     button, input { font: inherit; }
     a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #ffc94a; outline-offset: 3px; }
     .shell { width: min(1190px, calc(100% - 32px)); margin: 0 auto; }
@@ -155,7 +156,7 @@
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
