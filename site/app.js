@@ -423,6 +423,11 @@ function crossrefRecords(items, term) {
 
 function europePmcRecords(items) {
   return items.filter((item) => item.title && item.isOpenAccess === "Y").map((item) => {
+    const title = item.title
+      .replace(/&lt;\/?[a-z][^&]*?&gt;/gi, "")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'");
     const authors = item.authorString || (Array.isArray(item.authorList?.author)
       ? item.authorList.author.slice(0, 3).map((author) => author.fullName).filter(Boolean).join(", ")
       : "");
@@ -430,10 +435,10 @@ function europePmcRecords(items) {
       ? `https://europepmc.org/articles/${encodeURIComponent(item.pmcid)}`
       : `https://europepmc.org/article/${encodeURIComponent(item.source || "MED")}/${encodeURIComponent(item.id || "")}`;
     return {
-      title: item.title,
+      title,
       authors,
       year: item.pubYear || "",
-      publisher: item.journalTitle || "",
+      publisher: item.journalTitle || item.journalInfo?.journal?.title || "",
       languages: item.language ? [item.language] : [],
       subjects: [...new Set([...(item.keywordList?.keyword || []), ...(item.meshHeadingList?.meshHeading || []).map((heading) => heading.descriptorName)].filter(Boolean))].slice(0, 5),
       sourceNote: "Europe PMC · open-access status reported by source",
