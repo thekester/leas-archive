@@ -57,10 +57,14 @@
     .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     .top-actions { display: flex; align-items: center; gap: 8px; }
     .small-button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--panel); cursor: pointer; }
-    .archive-strip { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(150px, .75fr) minmax(190px, 1fr); gap: 4px; margin-top: 16px; }
+    .archive-strip { display: grid; grid-template-columns: repeat(5, minmax(135px, 1fr)); gap: 4px; margin-top: 16px; }
     .archive-chip { min-height: 43px; padding: 5px 12px; border: 1px solid #125d89; border-radius: 8px; background: #126da5; color: #fff; text-align: center; line-height: 1.25; }
+    a.archive-chip { display: block; text-decoration: none; }
+    a.archive-chip:hover { filter: brightness(1.12); }
     .archive-chip:nth-child(2) { border-color: #3d4960; background: #303e56; }
     .archive-chip:nth-child(3) { border-color: #4b357c; background: #493078; }
+    .archive-chip:nth-child(4) { border-color: #176f65; background: #167968; }
+    .archive-chip:nth-child(5) { border-color: #59606a; background: #41474e; }
     .archive-chip strong { display: block; font-size: .94rem; }
     .archive-chip span { display: block; font-size: .76rem; opacity: .9; }
     .header-tagline { margin: 8px 0 0; color: var(--muted); }
@@ -162,6 +166,7 @@
       .nav-search { grid-column: 1 / -1; grid-row: 2; }
       .nav-mark { grid-column: 2; grid-row: 1; }
       .panels { grid-template-columns: 1fr; }
+      .archive-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 600px) {
       .shell { width: min(100% - 22px, 1190px); }
@@ -169,7 +174,6 @@
       .brand-row { align-items: center; }
       .brand-sub { max-width: 34ch; font-size: .88rem; }
       .archive-strip { grid-template-columns: 1fr 1fr; }
-      .archive-chip:first-child { grid-column: 1 / -1; }
       .share-panel { align-items: flex-start; flex-direction: column; }
       .share-actions { justify-content: flex-start; }
       .layout { grid-template-columns: 1fr; gap: 10px; }
@@ -192,7 +196,7 @@
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js?v=10"></script>
+  <script defer src="app.js?v=11"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
@@ -223,9 +227,11 @@
       </div>
     </div>
     <div class="archive-strip" aria-label="Sources du catalogue">
-      <div class="archive-chip"><strong>Catalogue search</strong><span>7 local + Open Library</span></div>
-      <div class="archive-chip"><strong>OpenStax · 7</strong><span>textbooks indexed locally</span></div>
-      <div class="archive-chip"><strong>Lea’s Archive</strong><span>no files hosted here</span></div>
+      <a class="archive-chip" href="https://openstax.org/" target="_blank" rel="noopener noreferrer"><strong>OpenStax · 7</strong><span>open textbooks indexed</span></a>
+      <a class="archive-chip" href="https://openlibrary.org/" target="_blank" rel="noopener noreferrer"><strong>Open Library</strong><span>book metadata &amp; covers</span></a>
+      <a class="archive-chip" href="https://www.crossref.org/" target="_blank" rel="noopener noreferrer"><strong>Crossref</strong><span>scholarly metadata</span></a>
+      <a class="archive-chip" href="https://europepmc.org/" target="_blank" rel="noopener noreferrer"><strong>Europe PMC</strong><span>open-access biomedicine</span></a>
+      <div class="archive-chip"><strong>Lea’s Archive</strong><span>metadata &amp; links · no files hosted</span></div>
     </div>
     <p class="header-tagline">Search open textbooks and public bibliographic records from one independent catalogue.</p>
     <section class="share-panel" aria-label="Partager le projet">
@@ -276,7 +282,7 @@
           <div class="column">
             <section class="panel search-panel" id="recherche" aria-labelledby="search-title">
               <h2 id="search-title">Search the catalogue</h2>
-              <p>Search local records and public Open Library listings. Each entry shows whether a public digital edition is reported.</p>
+              <p>Search open textbooks, book listings, scholarly works, and open-access biomedical articles. Each result links to its source.</p>
               <form id="search-form" role="search">
                 <label class="visually-hidden" for="query">Keywords</label>
                 <input id="query" name="q" type="search" placeholder="Title, author, ISBN, subject…" autocomplete="off">
@@ -285,14 +291,14 @@
             </section>
             <section class="panel" aria-labelledby="overview-title">
               <h2 id="overview-title">Catalogue scope</h2>
-              <p>The local catalogue contains OpenStax textbooks. Broader searches query Open Library on demand; results link to their source records.</p>
-              <div class="metric-line"><span><strong>7</strong> local records</span><span><strong>1</strong> external catalogue</span><span><strong>0</strong> hosted files</span></div>
+              <p>Seven OpenStax textbooks are indexed locally. Searches also query Open Library, Crossref, and Europe PMC on demand; results link to their source records.</p>
+              <div class="metric-line"><span><strong>7</strong> local records</span><span><strong>3</strong> external catalogues</span><span><strong>0</strong> hosted files</span></div>
             </section>
           </div>
           <div class="column">
             <section class="panel" aria-labelledby="sources-title">
               <h2 id="sources-title">Catalogue sources</h2>
-              <p>OpenStax and Open Library. Every result links to its source; public access does not automatically grant reuse rights.</p>
+              <p>OpenStax, Open Library, Crossref, and Europe PMC. Results link to their source; metadata and public access do not automatically grant reuse rights.</p>
               <div class="pill-list" aria-label="Filtrer par sujet">
                 <button type="button" data-search="astronomy">Astronomy</button>
                 <button type="button" data-search="chemistry">Chemistry</button>
@@ -339,6 +345,8 @@
                   <option value="all">All sources</option>
                   <option value="openstax">OpenStax</option>
                   <option value="openlibrary">Open Library</option>
+                  <option value="crossref">Crossref</option>
+                  <option value="europepmc">Europe PMC</option>
                 </select>
               </label>
               <button type="submit">Apply filters</button>
@@ -364,12 +372,12 @@
               </nav>
             </div>
           </div>
-          <p class="catalog-note">Open Library pages provide public metadata, not files hosted here. Digital availability depends on each edition and its access status on the source page; Lea’s Archive does not copy or host files.</p>
+          <p class="catalog-note">Source records provide metadata and links, not files hosted here. Digital availability and reuse rights depend on each source record; Lea’s Archive does not copy or host files.</p>
         </section>
 
         <section class="panel" id="english" lang="en" style="margin-top: 18px">
           <h2>About Lea’s Archive</h2>
-          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. Search combines seven local OpenStax records with book listings from Open Library. It hosts no full text, charges, donations, or subscriptions.</p>
+          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. Search combines seven local OpenStax records with metadata from Open Library, Crossref, and Europe PMC. It hosts no full text, charges, donations, or subscriptions.</p>
           <a href="https://github.com/thekester/leas-archive">View the source code</a>
         </section>
       </div>

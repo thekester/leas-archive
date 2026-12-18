@@ -31,9 +31,11 @@ let currentQuery = "";
 let currentPage = 1;
 let remoteCount = 0;
 let remoteTotal = 0;
+let remoteSourceStats = {};
+let failedSources = [];
 let activeSearch = 0;
 let activeController = null;
-let lastOpenLibraryRequest = 0;
+let lastCrossrefRequest = 0;
 let statusOverride = "";
 let externalSearchUrl = "";
 let siteLanguage = "en";
@@ -45,7 +47,12 @@ const frenchCopy = new Map(Object.entries({
   "This catalogue contains a small set of records and links to publishers. No files are hosted here, and no payment or subscription is requested.": "Ce catalogue ne contient que quelques notices et des liens vers les éditeurs. Aucun fichier n’est hébergé ici ; aucun paiement ni abonnement n’est demandé.",
   "I understand, continue": "J’ai compris, continuer", "View source code": "Voir le code source",
   "Independent catalogue of open resources": "Catalogue indépendant de ressources ouvertes",
-  "Catalogue search": "Recherche de notices", "7 local + Open Library": "7 locales + Open Library",
+  "Catalogue search": "Recherche de notices", "OpenStax · 7": "OpenStax · 7",
+  "Open Library": "Open Library", "Crossref": "Crossref", "Europe PMC": "Europe PMC",
+  "Open textbook records": "Notices de manuels ouverts", "Book metadata & covers": "Notices de livres et couvertures",
+  "Scholarly metadata": "Métadonnées scientifiques", "Open-access biomedicine": "Biomédecine en accès ouvert",
+  "open textbooks indexed": "manuels ouverts indexés", "book metadata & covers": "notices de livres et couvertures",
+  "scholarly metadata": "métadonnées scientifiques", "open-access biomedicine": "biomédecine en accès ouvert",
   "Search open textbooks and public bibliographic records from one independent catalogue.": "Recherche des manuels ouverts et des notices bibliographiques publiques depuis un catalogue indépendant.",
   "textbooks indexed locally": "manuels indexés localement", "no files hosted here": "aucun fichier hébergé ici",
   "Share Lea’s Archive": "Partager Lea’s Archive", "Share this free catalogue and its open-source code.": "Fais découvrir ce catalogue gratuit et son code ouvert.",
@@ -53,11 +60,11 @@ const frenchCopy = new Map(Object.entries({
   "Home": "Accueil", "Search the catalogue": "Rechercher dans le catalogue", "Search": "Chercher",
   "No account · No subscription": "Sans compte · Sans abonnement", "Explore": "Explorer", "Open resources": "Ressources ouvertes",
   "Project": "Projet", "Notice": "Avis", "Search the catalogue": "Recherche dans le catalogue",
-  "Search local records and public Open Library listings. Each entry shows whether a public digital edition is reported.": "Recherche locale et consultation des notices publiques d’Open Library. Chaque fiche précise si une édition numérique publique est signalée.",
+  "Search open textbooks, book listings, scholarly works, and open-access biomedical articles. Each result links to its source.": "Recherche des manuels ouverts, notices de livres, travaux scientifiques et articles biomédicaux en accès ouvert. Chaque résultat renvoie à sa source.",
   "Keywords": "Mots-clés", "Title, author, ISBN, subject…": "Titre, auteur, ISBN, sujet…",
-  "Catalogue scope": "Catalogue et périmètre", "The local catalogue contains OpenStax textbooks. Broader searches query Open Library on demand; results link to their source records.": "Le catalogue local contient des manuels OpenStax. Les recherches élargies interrogent Open Library à la demande ; les résultats restent sur leurs fiches sources.",
-  "7 local records": "7 notices locales", "1 external catalogue": "1 catalogue externe", "0 hosted files": "0 fichiers hébergés",
-  "Catalogue sources": "Sources consultables", "OpenStax and Open Library. Every result links to its source; public access does not automatically grant reuse rights.": "OpenStax et Open Library. Chaque résultat renvoie à sa source ; un accès public ne signifie pas automatiquement une autorisation de réutilisation.",
+  "Catalogue scope": "Catalogue et périmètre", "Seven OpenStax textbooks are indexed locally. Searches also query Open Library, Crossref, and Europe PMC on demand; results link to their source records.": "Sept manuels OpenStax sont indexés localement. Les recherches interrogent aussi Open Library, Crossref et Europe PMC à la demande ; chaque résultat renvoie à sa source.",
+  "7 local records": "7 notices locales", "3 external catalogues": "3 catalogues externes", "0 hosted files": "0 fichiers hébergés",
+  "Catalogue sources": "Sources consultables", "OpenStax, Open Library, Crossref, and Europe PMC. Results link to their source; metadata and public access do not automatically grant reuse rights.": "OpenStax, Open Library, Crossref et Europe PMC. Les résultats renvoient à leur source ; des métadonnées et un accès public ne donnent pas automatiquement un droit de réutilisation.",
   "Astronomy": "Astronomie", "Chemistry": "Chimie", "Economics": "Économie", "Physics": "Physique", "Law": "Droit",
   "Independent project": "Projet sans affiliation", "Lea’s Archive is not the real Anna’s Archive. Its name, design, and identity remain distinct. No account, donations, subscriptions, or payments.": "Lea’s Archive n’est pas le vrai Anna’s Archive. Le nom, le graphisme et l’identité de ce site restent distincts. Pas de compte, de don, d’abonnement ni de paiement.",
   "Search results": "Résultats de recherche", "Title, author, subject…": "Titre, auteur, sujet…",
@@ -68,7 +75,11 @@ const frenchCopy = new Map(Object.entries({
   "All sources": "Toutes les sources", "Apply filters": "Appliquer les filtres",
   "A record may describe a book without a free digital file. Check its source page for access details.": "Les notices peuvent décrire un livre sans fichier numérique libre. Consulte la fiche source pour son état d’accès.",
   "← Previous": "← Précédent", "Next →": "Suivant →",
-  "Open Library pages provide public metadata, not files hosted here. Digital availability depends on each edition and its access status on the source page; Lea’s Archive does not copy or host files.": "Les fiches Open Library sont des métadonnées publiques, pas des fichiers hébergés ici. La disponibilité numérique dépend de chaque édition et le statut d’accès de la fiche source ; aucun fichier n’est copié ni hébergé par Lea’s Archive.",
+  "Source records provide metadata and links, not files hosted here. Digital availability and reuse rights depend on each source record; Lea’s Archive does not copy or host files.": "Les fiches des sources fournissent des métadonnées et des liens, pas des fichiers hébergés ici. L’accès numérique et les droits de réutilisation dépendent de chaque fiche ; aucun fichier n’est copié ni hébergé par Lea’s Archive.",
+  "Crossref · scholarly metadata; no full text hosted": "Crossref · métadonnées scientifiques ; aucun texte intégral hébergé",
+  "Europe PMC · open-access status reported by source": "Europe PMC · statut d’accès ouvert indiqué par la source",
+  "Up to 50 records per source were checked; filter by source to narrow results.": "Jusqu’à 50 notices par source ont été vérifiées ; filtre par source pour affiner les résultats.",
+  "Some catalogues could not be reached: ": "Certaines sources n’ont pas répondu : ",
   "Lea’s Archive is free, independent, and open source.": "Lea’s Archive est gratuit, indépendant et open source.",
   "Rights belong to the respective creators and are described by the source records.": "Les droits sur les ouvrages appartiennent à leurs ayants droit et sont indiqués par les sources."
 }));
@@ -207,7 +218,14 @@ function updateCount(total, loaded) {
   const remoteLabel = remoteCount
     ? (siteLanguage === "fr" ? ` · ${remoteCount} notices Open Library correspondantes` : ` · ${remoteCount} matching Open Library records`)
     : "";
-  count.textContent = `${resultLabel}${remoteLabel}`;
+  const extraSources = ["crossref", "europepmc"]
+    .filter((source) => remoteSourceStats[source]?.matched)
+    .map((source) => `${remoteSourceStats[source].matched} ${source === "crossref" ? "Crossref" : "Europe PMC"}`);
+  const extraLabel = extraSources.length ? ` · ${extraSources.join(" · ")}` : "";
+  const errorLabel = failedSources.length
+    ? ` · ${t("Some catalogues could not be reached: ", "Certaines sources n’ont pas répondu : ")}${failedSources.join(", ")}`
+    : "";
+  count.textContent = `${resultLabel}${remoteLabel}${extraLabel}${errorLabel}`;
 }
 
 function renderResults() {
@@ -222,7 +240,7 @@ function renderResults() {
 
   if (!items.length) {
     results.append(element("p", "empty", t("No results match these filters in the loaded records.", "Aucun résultat avec ces filtres dans les notices chargées.")));
-    if (externalSearchUrl) {
+    if (externalSearchUrl && (sourceFilter.value === "all" || sourceFilter.value === "openlibrary")) {
       const link = element("a", "empty-link", t("Open this search in Open Library", "Ouvrir cette recherche dans Open Library"));
       link.href = externalSearchUrl;
       link.target = "_blank";
@@ -280,16 +298,11 @@ function renderResults() {
     }
   }
 
-  if (remoteTotal > remoteCount && externalSearchUrl) {
-    const note = element("p", "result-limit", siteLanguage === "fr"
-      ? `Open Library annonce ${remoteTotal.toLocaleString("fr-FR")} correspondances avant affinage ; Lea’s Archive a chargé ${remoteCount} notices correspondantes parmi les 100 premières consultées.`
-      : `Open Library reports ${remoteTotal.toLocaleString("en-US")} matches before filtering; Lea’s Archive found ${remoteCount} matching records among the first 100 checked.`);
-    const link = element("a", "", t("Continue searching on Open Library", "Continuer la recherche sur Open Library"));
-    link.href = externalSearchUrl;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    note.append(" ", link);
-    results.append(note);
+  if (Object.values(remoteSourceStats).some((stats) => stats.total > stats.checked)) {
+    results.append(element("p", "result-limit", t(
+      "Up to 50 records per source were checked; filter by source to narrow results.",
+      "Jusqu’à 50 notices par source ont été vérifiées ; filtre par source pour affiner les résultats.",
+    )));
   }
 
   pagination.hidden = totalPages <= 1;
@@ -375,6 +388,88 @@ function openLibraryRecords(docs, term) {
     }));
 }
 
+function crossrefRecords(items, term) {
+  const terms = normalize(term).split(/\s+/).filter(Boolean);
+  return items.filter((item) => {
+    if (!item.title?.[0] || !item.DOI) return false;
+    const searchable = normalize([
+      ...item.title,
+      ...(item.author || []).map((author) => [author.given, author.family, author.name].filter(Boolean).join(" ")),
+      ...(item["container-title"] || []),
+      item.publisher,
+      ...(item.subject || []),
+    ].join(" "));
+    return terms.every((part) => searchable.includes(part));
+  }).map((item) => {
+    const date = item.published?.["date-parts"]?.[0]
+      || item["published-print"]?.["date-parts"]?.[0]
+      || item["published-online"]?.["date-parts"]?.[0];
+    return {
+      title: item.title[0],
+      authors: Array.isArray(item.author) ? item.author.slice(0, 3).map((author) => [author.given, author.family].filter(Boolean).join(" ") || author.name || "").filter(Boolean).join(", ") : "",
+      year: date?.[0] || "",
+      publisher: item["container-title"]?.[0] || item.publisher || "",
+      languages: [],
+      subjects: Array.isArray(item.subject) ? item.subject.slice(0, 5) : [],
+      sourceNote: "Crossref · scholarly metadata; no full text hosted",
+      sourceType: "crossref",
+      source: `https://doi.org/${encodeURIComponent(item.DOI)}`,
+      sourceLabel: "Crossref DOI record",
+      sourceLabelFr: "Notice Crossref (DOI)",
+      license: "",
+    };
+  });
+}
+
+function europePmcRecords(items) {
+  return items.filter((item) => item.title && item.isOpenAccess === "Y").map((item) => {
+    const authors = item.authorString || (Array.isArray(item.authorList?.author)
+      ? item.authorList.author.slice(0, 3).map((author) => author.fullName).filter(Boolean).join(", ")
+      : "");
+    const source = item.pmcid
+      ? `https://europepmc.org/articles/${encodeURIComponent(item.pmcid)}`
+      : `https://europepmc.org/article/${encodeURIComponent(item.source || "MED")}/${encodeURIComponent(item.id || "")}`;
+    return {
+      title: item.title,
+      authors,
+      year: item.pubYear || "",
+      publisher: item.journalTitle || "",
+      languages: item.language ? [item.language] : [],
+      subjects: [...new Set([...(item.keywordList?.keyword || []), ...(item.meshHeadingList?.meshHeading || []).map((heading) => heading.descriptorName)].filter(Boolean))].slice(0, 5),
+      sourceNote: "Europe PMC · open-access status reported by source",
+      sourceType: "europepmc",
+      source,
+      sourceLabel: "Europe PMC record",
+      sourceLabelFr: "Notice Europe PMC",
+      license: "",
+    };
+  });
+}
+
+async function fetchCrossref(term, signal) {
+  const url = new URL("https://api.crossref.org/works");
+  url.searchParams.set("query.bibliographic", term);
+  url.searchParams.set("rows", "50");
+  url.searchParams.set("select", "DOI,title,author,published,published-print,published-online,container-title,publisher,subject,type");
+  const response = await fetch(url, { headers: { Accept: "application/json" }, signal });
+  if (!response.ok) throw new Error("Crossref unavailable");
+  const data = await response.json();
+  return { records: crossrefRecords(data.message?.items || [], term), total: Number(data.message?.["total-results"]) || 0, checked: data.message?.items?.length || 0 };
+}
+
+async function fetchEuropePmc(term, signal) {
+  const url = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+  url.searchParams.set("query", `${term} AND OPEN_ACCESS:Y`);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("pageSize", "50");
+  url.searchParams.set("resultType", "core");
+  const response = await fetch(url, { headers: { Accept: "application/json" }, signal });
+  if (!response.ok) throw new Error("Europe PMC unavailable");
+  const data = await response.json();
+  const items = data.resultList?.result || [];
+  return { records: europePmcRecords(items), total: Number(data.hitCount) || 0, checked: items.length };
+}
+
 function writeUrlState() {
   const params = new URLSearchParams();
   if (currentQuery) params.set("q", currentQuery);
@@ -391,7 +486,7 @@ function readUrlState() {
   const params = new URLSearchParams(window.location.search);
   const allowedSorts = new Set(["relevance", "title", "newest", "oldest"]);
   const allowedLanguages = new Set(["all", "en", "fr"]);
-  const allowedSources = new Set(["all", "openstax", "openlibrary"]);
+  const allowedSources = new Set(["all", "openstax", "openlibrary", "crossref", "europepmc"]);
   return {
     query: params.get("q") || "",
     sort: allowedSorts.has(params.get("sort")) ? params.get("sort") : "relevance",
@@ -426,6 +521,8 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   rawResults = localMatches;
   remoteCount = 0;
   remoteTotal = 0;
+  remoteSourceStats = {};
+  failedSources = [];
   statusOverride = "";
 
   if (term.length < 2) {
@@ -433,55 +530,66 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
     return;
   }
 
-  statusOverride = t("Searching local records and Open Library…", "Recherche locale et Open Library…");
+  statusOverride = t("Searching public catalogues…", "Recherche dans les catalogues publics…");
   currentPage = 1;
   results.setAttribute("aria-busy", "true");
   renderResults();
   results.setAttribute("aria-busy", "true");
 
-  const wait = Math.max(0, 1000 - (Date.now() - lastOpenLibraryRequest));
+  const selectedSource = sourceFilter.value;
+  const sourcesToQuery = ["openlibrary", "crossref", "europepmc"]
+    .filter((source) => selectedSource === "all" || selectedSource === source);
+  const wait = sourcesToQuery.includes("crossref") ? Math.max(0, 1000 - (Date.now() - lastCrossrefRequest)) : 0;
   if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait));
   if (runId !== activeSearch) return;
 
   const controller = new AbortController();
   activeController = controller;
-  const timeout = window.setTimeout(() => controller.abort(), 9000);
-  lastOpenLibraryRequest = Date.now();
-  const apiUrl = new URL("https://openlibrary.org/search.json");
-  apiUrl.searchParams.set("q", term);
-  apiUrl.searchParams.set("fields", "key,title,author_name,first_publish_year,ebook_access,language,cover_i,publisher,first_sentence,subject");
-  apiUrl.searchParams.set("limit", "100");
+  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  if (sourcesToQuery.includes("crossref")) lastCrossrefRequest = Date.now();
+  const queries = {
+    openlibrary: async () => {
+      const apiUrl = new URL("https://openlibrary.org/search.json");
+      apiUrl.searchParams.set("q", term);
+      apiUrl.searchParams.set("fields", "key,title,author_name,first_publish_year,ebook_access,language,cover_i,publisher,first_sentence,subject");
+      apiUrl.searchParams.set("limit", "50");
+      const response = await fetch(apiUrl, { headers: { Accept: "application/json" }, signal: controller.signal });
+      if (!response.ok) throw new Error("Open Library unavailable");
+      const data = await response.json();
+      const records = openLibraryRecords(Array.isArray(data.docs) ? data.docs : [], term);
+      return { records, total: Number(data.numFound) || 0, checked: data.docs?.length || 0 };
+    },
+    crossref: () => fetchCrossref(term, controller.signal),
+    europepmc: () => fetchEuropePmc(term, controller.signal),
+  };
 
-  try {
-    const response = await fetch(apiUrl, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("Open Library indisponible");
-    const data = await response.json();
-    if (runId !== activeSearch) return;
-
-    const localTitles = new Set(localMatches.map((book) => normalize(book.title)));
-    const remote = openLibraryRecords(Array.isArray(data.docs) ? data.docs : [], term)
-      .filter((book) => !localTitles.has(normalize(book.title)));
-    rawResults = [...localMatches, ...remote];
-    remoteCount = remote.length;
-    remoteTotal = Number(data.numFound) || remote.length;
-    currentPage = requestedPage;
-    statusOverride = "";
-    renderResults();
-  } catch (error) {
-    if (runId !== activeSearch) return;
-    remoteTotal = 0;
-    currentPage = requestedPage;
-    statusOverride = error.name === "AbortError"
-      ? t("Open Library timed out · showing local results", "Open Library n’a pas répondu à temps · résultats locaux affichés")
-      : t("Open Library is unavailable · showing local results", "Open Library indisponible · résultats locaux affichés");
-    renderResults();
-  } finally {
+  const settled = await Promise.allSettled(sourcesToQuery.map(async (source) => ({ source, ...(await queries[source]()) })));
+  if (runId !== activeSearch) {
     window.clearTimeout(timeout);
-    if (activeController === controller) activeController = null;
+    return;
   }
+  const localTitles = new Set(localMatches.map((book) => normalize(book.title)));
+  const remote = [];
+  settled.forEach((result, index) => {
+    const source = sourcesToQuery[index];
+    if (result.status !== "fulfilled") {
+      failedSources.push(source === "europepmc" ? "Europe PMC" : source === "openlibrary" ? "Open Library" : "Crossref");
+      return;
+    }
+    const matches = result.value.records.filter((book) => !localTitles.has(normalize(book.title)));
+    remote.push(...matches);
+    remoteSourceStats[source] = { matched: matches.length, total: result.value.total, checked: result.value.checked };
+  });
+  rawResults = [...localMatches, ...remote];
+  remoteCount = remoteSourceStats.openlibrary?.matched || 0;
+  remoteTotal = remoteSourceStats.openlibrary?.total || 0;
+  currentPage = requestedPage;
+  statusOverride = settled.length && failedSources.length === settled.length
+    ? t("Public catalogues are unavailable · showing local results", "Les catalogues publics sont indisponibles · résultats locaux affichés")
+    : "";
+  renderResults();
+  window.clearTimeout(timeout);
+  if (activeController === controller) activeController = null;
 
   if (scroll) {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
