@@ -1,7 +1,16 @@
-﻿const form = document.querySelector("#search-form");
-const query = document.querySelector("#query");
+﻿const forms = [
+  document.querySelector("#search-form"),
+  document.querySelector("#top-search-form"),
+];
+const queryInputs = [
+  document.querySelector("#query"),
+  document.querySelector("#top-query"),
+];
 const results = document.querySelector("#results");
 const count = document.querySelector("#count");
+const noticeDialog = document.querySelector("#notice-dialog");
+const noticeButton = document.querySelector("#acknowledge-notice");
+const themeToggle = document.querySelector("#theme-toggle");
 let catalog = [];
 
 function normalize(value) {
@@ -24,23 +33,23 @@ function render(items) {
   results.setAttribute("aria-busy", "false");
 
   if (!items.length) {
-    results.append(element("p", "empty", "Aucun résultat. Essaie un autre titre, auteur ou sujet."));
+    results.append(element("p", "empty", "Aucun résultat dans ce petit catalogue. Essaie un autre titre, auteur ou sujet."));
     return;
   }
 
   for (const book of items) {
-    const card = element("article", "card");
+    const card = element("article", "book");
     card.append(element("h3", "", book.title));
     card.append(element("p", "authors", book.authors));
     card.append(element("p", "description", book.description));
-    card.append(element("p", "tags", book.subjects.join(" · ")));
+    card.append(element("p", "subjects", book.subjects.join(" · ")));
 
-    const links = element("div", "card-links");
+    const links = element("div", "book-links");
     const source = element("a", "", "Lire chez OpenStax");
     source.href = book.source;
     source.target = "_blank";
     source.rel = "noopener noreferrer";
-    const license = element("a", "", "Voir la licence");
+    const license = element("a", "", "Licence et conditions");
     license.href = book.license;
     license.target = "_blank";
     license.rel = "noopener noreferrer";
@@ -50,9 +59,8 @@ function render(items) {
   }
 }
 
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const terms = normalize(query.value).trim().split(/\s+/).filter(Boolean);
+function search(value) {
+  const terms = normalize(value).trim().split(/\s+/).filter(Boolean);
   const matches = catalog.filter((book) => {
     const searchable = normalize([
       book.title,
@@ -63,6 +71,54 @@ form.addEventListener("submit", (event) => {
     return terms.every((term) => searchable.includes(term));
   });
   render(matches);
+  const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  document.querySelector("#catalogue").scrollIntoView({ behavior, block: "start" });
+}
+
+for (const [index, form] of forms.entries()) {
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const value = queryInputs[index].value;
+    queryInputs.forEach((input) => { input.value = value; });
+    search(value);
+  });
+}
+
+document.querySelectorAll("[data-search]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const value = button.dataset.search;
+    queryInputs.forEach((input) => { input.value = value; });
+    search(value);
+  });
+});
+
+function closeNotice() {
+  try { localStorage.setItem("leas-archive-notice-seen-v2", "yes"); } catch { /* continue if storage is blocked */ }
+  noticeDialog.close();
+}
+
+noticeButton.addEventListener("click", closeNotice);
+try {
+  if (localStorage.getItem("leas-archive-notice-seen-v2") !== "yes") noticeDialog.showModal();
+} catch {
+  noticeDialog.showModal();
+}
+
+function applyTheme(theme) {
+  const light = theme === "light";
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  themeToggle.setAttribute("aria-pressed", String(light));
+  themeToggle.setAttribute("aria-label", light ? "Activer le thème sombre" : "Activer le thème clair");
+  themeToggle.textContent = light ? "Thème sombre" : "Thème clair";
+}
+
+let savedTheme = "dark";
+try { savedTheme = localStorage.getItem("leas-archive-theme") || "dark"; } catch { /* use dark theme */ }
+applyTheme(savedTheme);
+themeToggle.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(next);
+  try { localStorage.setItem("leas-archive-theme", next); } catch { /* theme still works for this visit */ }
 });
 
 fetch("catalog.json")

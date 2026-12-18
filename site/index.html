@@ -3,90 +3,289 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Lea's Archive est un projet logiciel indépendant, gratuit et open source. Ce site propose une recherche dans un petit catalogue de ressources ouvertes. Ce n'est pas Anna's Archive.">
-  <title>Lea's Archive — catalogue ouvert indépendant</title>
+  <meta name="description" content="Lea's Archive : catalogue indépendant de ressources ouvertes, avec recherche locale et liens vers les sources.">
+  <meta name="theme-color" content="#202223">
+  <title>Lea's Archive — catalogue indépendant</title>
   <style>
-    :root { color-scheme: light; --ink: #17211d; --muted: #59665f; --paper: #f5f7f2; --card: #fff; --green: #176b4b; --line: #dce5dc; }
+    :root {
+      color-scheme: dark;
+      --page: #202223;
+      --bar: #252829;
+      --panel: #252829;
+      --panel-strong: #1b1d1e;
+      --ink: #e4e6e7;
+      --muted: #aab2b8;
+      --line: #3a4247;
+      --accent: #188bd0;
+      --accent-hover: #31a4e7;
+      --pill: #193d53;
+      --warning: #514617;
+      --warning-ink: #fff0a4;
+      --shadow: 0 16px 54px #0008;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --page: #edf0f2;
+      --bar: #f7f8f9;
+      --panel: #fff;
+      --panel-strong: #f3f5f6;
+      --ink: #20272b;
+      --muted: #59656d;
+      --line: #cbd3d9;
+      --accent: #0876b5;
+      --accent-hover: #005e95;
+      --pill: #dcecf6;
+      --warning: #fff1ad;
+      --warning-ink: #493c07;
+      --shadow: 0 18px 56px #17202a33;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, Segoe UI, sans-serif; }
-    .wrap { width: min(940px, calc(100% - 36px)); margin: 0 auto; }
-    header { padding: 24px 0; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
-    .brand { color: var(--ink); font-size: 1.15rem; font-weight: 750; text-decoration: none; }
-    .lang { color: var(--green); font-weight: 650; }
-    main { padding: 32px 0 64px; }
-    .notice { padding: 14px 18px; border: 1px solid #edcd82; border-radius: 12px; background: #fff8e8; color: #4a3913; }
-    .eyebrow { margin: 36px 0 8px; color: var(--green); font-size: .82rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
-    h1 { max-width: 760px; margin: 0; font-size: clamp(2.5rem, 8vw, 5rem); line-height: 1.02; letter-spacing: -.055em; }
-    .lead { max-width: 700px; margin: 22px 0 28px; color: var(--muted); font-size: 1.2rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 36px; }
-    .button { display: inline-block; padding: 11px 17px; border: 1px solid var(--green); border-radius: 9px; color: var(--green); font-weight: 700; text-decoration: none; }
-    .button.primary { background: var(--green); color: #fff; }
-    .search { margin: 32px 0 12px; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
-    .search h2 { margin: 0 0 4px; font-size: 1.4rem; }
-    .search p { margin: 0 0 16px; color: var(--muted); }
-    .search-row { display: flex; gap: 10px; }
-    input[type="search"] { min-width: 0; flex: 1; padding: 12px 14px; border: 1px solid #aebdb1; border-radius: 9px; color: var(--ink); background: #fff; font: inherit; }
-    button { padding: 12px 18px; border: 0; border-radius: 9px; background: var(--green); color: white; font: inherit; font-weight: 700; cursor: pointer; }
-    button:hover, .button.primary:hover { background: #0e5238; }
-    .result-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 20px 2px 12px; }
-    .result-head h2 { margin: 0; font-size: 1.2rem; }
-    #count { color: var(--muted); font-size: .94rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 14px; }
-    .card { display: flex; flex-direction: column; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-    .card h3 { margin: 0 0 4px; font-size: 1.1rem; line-height: 1.3; }
-    .authors { margin: 0 0 10px; color: var(--muted); font-size: .94rem; }
-    .card .description { margin: 0 0 14px; }
-    .tags { margin-top: auto; color: var(--muted); font-size: .86rem; }
-    .card-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
-    .card-links a, .english a { color: var(--green); font-weight: 700; }
-    .catalog-note { margin: 16px 2px 0; color: var(--muted); font-size: .92rem; }
-    .empty { padding: 22px; border: 1px dashed #aebdb1; border-radius: 12px; color: var(--muted); text-align: center; }
-    .english { margin-top: 52px; padding-top: 30px; border-top: 1px solid var(--line); }
-    .english h2 { margin-top: 0; }
-    footer { padding: 22px 0 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: .92rem; }
-    a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #e6a700; outline-offset: 3px; }
-    @media (max-width: 520px) { .search-row { flex-direction: column; } .search-row button { width: 100%; } .result-head { align-items: flex-start; flex-direction: column; gap: 0; } }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    a { color: #87c9f1; text-underline-offset: 3px; }
+    :root[data-theme="light"] a { color: #075f98; }
+    a:hover { color: var(--accent-hover); }
+    button, input { font: inherit; }
+    a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #ffc94a; outline-offset: 3px; }
+    .shell { width: min(1190px, calc(100% - 32px)); margin: 0 auto; }
+    .top { padding: 18px 0 13px; }
+    .brand-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+    .brand { margin: 0; color: var(--ink); font-size: clamp(2.15rem, 5vw, 2.85rem); font-weight: 780; letter-spacing: -.045em; line-height: 1.05; }
+    .brand-sub { margin: 5px 0 0; color: var(--muted); }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .small-button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--panel); cursor: pointer; }
+    .archive-strip { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(150px, .75fr) minmax(190px, 1fr); gap: 4px; margin-top: 16px; }
+    .archive-chip { min-height: 43px; padding: 5px 12px; border: 1px solid #125d89; border-radius: 8px; background: #126da5; color: #fff; text-align: center; line-height: 1.25; }
+    .archive-chip:nth-child(2) { border-color: #3d4960; background: #303e56; }
+    .archive-chip:nth-child(3) { border-color: #4b357c; background: #493078; }
+    .archive-chip strong { display: block; font-size: .94rem; }
+    .archive-chip span { display: block; font-size: .76rem; opacity: .9; }
+    .share-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 9px 0 10px; padding: 15px 18px; border: 1px solid #255b7b; border-radius: 15px; background: var(--panel); }
+    .share-panel h2 { margin: 0 0 3px; font-size: 1.02rem; }
+    .share-panel p { margin: 0; color: var(--muted); }
+    .share-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .share-actions a { display: inline-flex; min-height: 38px; align-items: center; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-strong); font-size: .88rem; font-weight: 650; text-decoration: none; }
+    .nav-row { display: grid; grid-template-columns: 1fr minmax(300px, 500px) 1fr; align-items: center; gap: 16px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+    .nav-links { display: flex; gap: 15px; }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a.active { color: var(--ink); font-weight: 750; }
+    .nav-links a.active::after { display: block; height: 2px; margin-top: 4px; background: var(--accent); content: ""; }
+    .nav-search { display: flex; gap: 5px; }
+    .nav-search input { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-strong); color: var(--ink); }
+    .nav-search button { padding: 7px 13px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; cursor: pointer; }
+    .nav-mark { justify-self: end; color: var(--muted); font-size: .88rem; }
+    main { padding: 18px 0 50px; }
+    .layout { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 22px; }
+    aside h2 { margin: 2px 0 7px; font-size: 1rem; }
+    .side-group { margin: 0 0 19px; }
+    .side-group a { display: block; padding: 4px 8px; border-radius: 5px; color: var(--muted); text-decoration: none; }
+    .side-group a:hover, .side-group a.active { background: #33393d; color: var(--ink); }
+    :root[data-theme="light"] .side-group a:hover, :root[data-theme="light"] .side-group a.active { background: #e1e7eb; }
+    .content { min-width: 0; }
+    .panels { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .95fr); gap: 16px; align-items: start; }
+    .column { display: grid; gap: 14px; }
+    .panel { padding: 17px 19px; border: 1px solid #202223; border-radius: 11px; background: var(--panel); box-shadow: 0 5px 16px #0002; }
+    :root[data-theme="light"] .panel { border-color: var(--line); }
+    .panel h2 { margin: 0 0 7px; font-size: 1.18rem; line-height: 1.3; }
+    .panel p { margin: 0 0 10px; color: var(--muted); }
+    .panel p:last-child { margin-bottom: 0; }
+    .search-panel form { display: flex; gap: 7px; }
+    .search-panel input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #59636a; border-radius: 999px; background: var(--panel-strong); color: var(--ink); }
+    .search-panel button { padding: 9px 15px; border: 0; border-radius: 7px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+    .search-panel button:hover, .nav-search button:hover { background: var(--accent-hover); }
+    .metric-line { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
+    .metric-line strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .pill-list { display: flex; flex-wrap: wrap; gap: 7px; }
+    .pill-list button { padding: 5px 11px; border: 1px solid transparent; border-radius: 999px; background: var(--pill); color: #b8def4; cursor: pointer; }
+    :root[data-theme="light"] .pill-list button { color: #154e70; }
+    .pill-list button:hover { border-color: var(--accent); }
+    .warning-panel { background: var(--warning); color: var(--warning-ink); }
+    .warning-panel p { color: inherit; }
+    .catalog-section { margin-top: 18px; scroll-margin-top: 18px; }
+    .catalog-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 2px 9px; }
+    .catalog-heading h2 { margin: 0; font-size: 1.2rem; }
+    #count { color: var(--muted); font-size: .9rem; }
+    .book-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .book { min-width: 0; padding: 14px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+    .book h3 { margin: 0 0 2px; font-size: 1rem; line-height: 1.35; }
+    .book .authors, .book .description, .book .subjects { margin: 0; color: var(--muted); font-size: .9rem; }
+    .book .description { padding-top: 6px; }
+    .book .subjects { padding-top: 7px; font-size: .82rem; }
+    .book-links { display: flex; gap: 13px; margin-top: 9px; font-size: .88rem; font-weight: 650; }
+    .book-links a { color: #85cafa; }
+    :root[data-theme="light"] .book-links a { color: #075f98; }
+    .empty { grid-column: 1 / -1; padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
+    .catalog-note { margin: 10px 2px 0; color: var(--muted); font-size: .85rem; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding: 17px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+    dialog { width: min(520px, calc(100% - 28px)); padding: 0; border: 1px solid #4d5960; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+    dialog::backdrop { background: #080b0de0; }
+    .dialog-content { padding: 23px; }
+    .dialog-kicker { margin: 0 0 8px; color: #f2c85a; font-size: .77rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .dialog-content h2 { margin: 0 0 11px; font-size: 1.55rem; line-height: 1.2; }
+    .dialog-content p { margin: 0 0 12px; color: var(--muted); }
+    .dialog-content strong { color: var(--ink); }
+    .dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 17px; }
+    .dialog-actions button { padding: 10px 15px; border: 0; border-radius: 7px; background: var(--accent); color: white; font-weight: 750; cursor: pointer; }
+    .dialog-actions a { font-size: .9rem; }
+    @media (max-width: 850px) {
+      .nav-row { grid-template-columns: 1fr auto; }
+      .nav-search { grid-column: 1 / -1; grid-row: 2; }
+      .nav-mark { grid-column: 2; grid-row: 1; }
+      .panels { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .shell { width: min(100% - 22px, 1190px); }
+      .top { padding-top: 14px; }
+      .brand-row { align-items: center; }
+      .brand-sub { max-width: 34ch; font-size: .88rem; }
+      .archive-strip { grid-template-columns: 1fr 1fr; }
+      .archive-chip:first-child { grid-column: 1 / -1; }
+      .share-panel { align-items: flex-start; flex-direction: column; }
+      .share-actions { justify-content: flex-start; }
+      .layout { grid-template-columns: 1fr; gap: 10px; }
+      .side-nav { display: flex; flex-wrap: wrap; gap: 5px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+      .side-nav .side-group { display: contents; }
+      .side-nav h2 { width: 100%; margin-top: 6px; }
+      .side-group a { padding: 4px 9px; }
+      .book-grid { grid-template-columns: 1fr; }
+      .panel { padding: 15px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog[open] { animation: arrive .18s ease-out; }
+      @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+    }
   </style>
   <script defer src="app.js"></script>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <a class="brand" href="#top">Lea's Archive</a>
-      <a class="lang" href="#english" lang="en">English</a>
-    </header>
-    <main id="top">
-      <div class="notice"><strong>Projet indépendant.</strong> Lea's Archive n'est pas le site officiel Anna's Archive et n'est affilié ni à son équipe ni à ses responsables. Aucun paiement, abonnement ou don n'est demandé.</div>
-      <p class="eyebrow">Gratuit · Open source · Indépendant</p>
-      <h1>Un catalogue de ressources ouvertes.</h1>
-      <p class="lead">Recherche ici des livres et manuels librement consultables chez leurs éditeurs. Cette reproduction indépendante n'est pas le vrai Anna's Archive et ne copie ni n'héberge les fichiers répertoriés.</p>
-      <div class="actions">
-        <a class="button primary" href="https://github.com/thekester/leas-archive">Voir le code source</a>
-        <a class="button" href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Lire l'avis du projet</a>
+  <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
+    <div class="dialog-content">
+      <p class="dialog-kicker">Avis important</p>
+      <h2 id="notice-title">Un projet indépendant</h2>
+      <div id="notice-copy">
+        <p><strong>Lea’s Archive n’est pas le site officiel Anna’s Archive et n’est affilié ni à ses créateurs ni à son équipe.</strong></p>
+        <p>Nous n’utilisons pas « Anna’s Archive » comme nom ou identité de ce site. Lea’s Archive est une reproduction logicielle indépendante, gratuite et open source.</p>
+        <p>Ce catalogue ne contient que quelques notices et des liens vers les éditeurs. Aucun fichier n’est hébergé ici ; aucun paiement ni abonnement n’est demandé.</p>
       </div>
+      <div class="dialog-actions">
+        <button id="acknowledge-notice" type="button" autofocus>J’ai compris, continuer</button>
+        <a href="https://github.com/thekester/leas-archive">Voir le code source</a>
+      </div>
+    </div>
+  </dialog>
 
-      <section class="search" aria-labelledby="search-title">
-        <h2 id="search-title">Rechercher dans le catalogue</h2>
-        <p>Essaie un titre, un auteur ou un sujet, par exemple « physique » ou « économie ».</p>
-        <form id="search-form" role="search">
-          <label for="query">Mots-clés</label>
-          <div class="search-row">
-            <input id="query" name="q" type="search" placeholder="Titre, auteur, sujet…" autocomplete="off">
-            <button type="submit">Rechercher</button>
+  <header class="shell top" id="top">
+    <div class="brand-row">
+      <div>
+        <h1 class="brand">Lea’s Archive</h1>
+        <p class="brand-sub">Catalogue indépendant de ressources ouvertes</p>
+      </div>
+      <div class="top-actions">
+        <button class="small-button" id="theme-toggle" type="button" aria-pressed="false" aria-label="Activer le thème clair">Thème clair</button>
+        <a class="small-button" href="#english" lang="en">EN</a>
+      </div>
+    </div>
+    <div class="archive-strip" aria-label="Sources du catalogue">
+      <div class="archive-chip"><strong>Catalogue ouvert</strong><span>recherche locale · notices seulement</span></div>
+      <div class="archive-chip"><strong>OpenStax · 7</strong><span>manuels en accès éditeur</span></div>
+      <div class="archive-chip"><strong>Lea’s Archive</strong><span>projet logiciel indépendant</span></div>
+    </div>
+    <section class="share-panel" aria-label="Partager le projet">
+      <div>
+        <h2>Partager Lea’s Archive</h2>
+        <p>Fais découvrir ce catalogue gratuit et son code ouvert.</p>
+      </div>
+      <div class="share-actions">
+        <a href="https://github.com/thekester/leas-archive">Code source</a>
+        <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Avis du projet</a>
+        <a href="https://github.com/thekester/leas-archive/fork">Proposer une contribution</a>
+      </div>
+    </section>
+    <div class="nav-row">
+      <nav class="nav-links" aria-label="Navigation principale">
+        <a class="active" href="#top">Accueil</a>
+        <a href="#catalogue">Catalogue</a>
+      </nav>
+      <form class="nav-search" id="top-search-form" role="search">
+        <label class="visually-hidden" for="top-query">Rechercher dans le catalogue</label>
+        <input id="top-query" type="search" placeholder="Rechercher dans le catalogue">
+        <button type="submit">Chercher</button>
+      </form>
+      <span class="nav-mark">Sans compte · Sans abonnement</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="layout">
+      <aside class="side-nav" aria-label="Navigation secondaire">
+        <section class="side-group">
+          <h2>Explorer</h2>
+          <a class="active" href="#top">Accueil</a>
+          <a href="#recherche">Recherche</a>
+          <a href="#catalogue">Ressources ouvertes</a>
+        </section>
+        <section class="side-group">
+          <h2>Projet</h2>
+          <a href="https://github.com/thekester/leas-archive">Code source</a>
+          <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Avis</a>
+          <a href="#english" lang="en">English</a>
+        </section>
+      </aside>
+
+      <div class="content">
+        <div class="panels">
+          <div class="column">
+            <section class="panel search-panel" id="recherche" aria-labelledby="search-title">
+              <h2 id="search-title">Recherche dans le catalogue</h2>
+              <p>Recherche par titre, auteur ou sujet parmi les notices disponibles sur cette page.</p>
+              <form id="search-form" role="search">
+                <label class="visually-hidden" for="query">Mots-clés</label>
+                <input id="query" name="q" type="search" placeholder="Titre, auteur, ISBN, sujet…" autocomplete="off">
+                <button type="submit">Rechercher</button>
+              </form>
+            </section>
+            <section class="panel" aria-labelledby="overview-title">
+              <h2 id="overview-title">Catalogue et périmètre</h2>
+              <p>Une petite sélection de manuels ouverts avec des liens vers leurs sources officielles. La recherche fonctionne directement dans le navigateur.</p>
+              <div class="metric-line"><span><strong>7</strong> notices</span><span><strong>1</strong> source éditoriale</span><span><strong>0</strong> fichiers hébergés</span></div>
+            </section>
           </div>
-        </form>
-      </section>
-      <div class="result-head"><h2>Ressources ouvertes</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
-      <div class="grid" id="results" aria-live="polite" aria-busy="true"></div>
-      <p class="catalog-note">Catalogue de démonstration limité à des notices OpenStax. Les pages sources indiquent la licence de chaque ouvrage ; certains éléments tiers peuvent avoir leurs propres conditions. Consulte ces pages avant toute réutilisation. Aucun texte intégral n'est stocké sur ce site.</p>
+          <div class="column">
+            <section class="panel" aria-labelledby="sources-title">
+              <h2 id="sources-title">Sources consultables</h2>
+              <p>Les résultats pointent vers OpenStax. Chaque notice contient son propre lien vers la licence et les conditions du livre.</p>
+              <div class="pill-list" aria-label="Filtrer par sujet">
+                <button type="button" data-search="astronomie">Astronomie</button>
+                <button type="button" data-search="chimie">Chimie</button>
+                <button type="button" data-search="économie">Économie</button>
+                <button type="button" data-search="physique">Physique</button>
+                <button type="button" data-search="propriété intellectuelle">Droit</button>
+              </div>
+            </section>
+            <section class="panel warning-panel">
+              <h2>Projet sans affiliation</h2>
+              <p>Lea’s Archive n’est pas le vrai Anna’s Archive. Le nom, le graphisme et l’identité de ce site restent distincts. Pas de compte, de don, d’abonnement ni de paiement.</p>
+            </section>
+          </div>
+        </div>
 
-      <section class="english" id="english" lang="en">
-        <h2>Independent project</h2>
-        <p>Lea's Archive is a free, open-source independent recreation. It is not the real Anna's Archive and is not affiliated with its team. This page searches a small catalogue of open educational resources and links to their publishers. It does not host full texts or downloads, and never asks for payment or a subscription.</p>
-        <p><a href="https://github.com/thekester/leas-archive">View the source code</a> · <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Project notice</a></p>
-      </section>
-    </main>
-    <footer>Le catalogue ne contient que des notices et des liens vers les sources. Les utilisateurs doivent respecter les droits et conditions indiqués par chaque éditeur.</footer>
-  </div>
+        <section class="catalog-section" id="catalogue" aria-labelledby="catalogue-title">
+          <div class="catalog-heading"><h2 id="catalogue-title">Ressources ouvertes</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
+          <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
+          <p class="catalog-note">Catalogue limité aux notices présentes dans ce dépôt. Les ouvrages restent chez leurs éditeurs ; leurs conditions de réutilisation peuvent varier. Consulte les sources avant toute réutilisation.</p>
+        </section>
+
+        <section class="panel" id="english" lang="en" style="margin-top: 18px">
+          <h2>About Lea’s Archive</h2>
+          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. This page searches seven OpenStax records and links to the publisher; it hosts no full text, charges, donations, or subscriptions.</p>
+          <a href="https://github.com/thekester/leas-archive">View the source code</a>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="shell">
+    <span>Lea’s Archive est gratuit, indépendant et open source.</span>
+    <span>Les droits sur les ouvrages appartiennent à leurs ayants droit et sont indiqués par les sources.</span>
+  </footer>
 </body>
 </html>
