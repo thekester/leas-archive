@@ -2,7 +2,7 @@
 
 Lea's Archive est une reproduction independante, gratuite et open source de l'application d'archive publiee sous CC0. Ce projet n'est pas Anna's Archive, n'est pas exploite par son equipe et ne pretend pas etre le site officiel. Aucun paiement, don, adhesion payante ou abonnement n'est propose.
 
-Cette publication omet les gros jeux de donnees, les medias generes et les fichiers de test volumineux. Le [site GitHub Pages](https://thekester.github.io/leas-archive/) propose une recherche JavaScript dans un petit catalogue de ressources OpenStax et renvoie vers leurs pages officielles. Il n'heberge aucun texte integral. Ce catalogue statique ne remplace pas le moteur de recherche du serveur applicatif, qui demande une configuration distincte.
+Cette publication omet les gros jeux de donnees, les medias generes et les fichiers de test volumineux. Le [site GitHub Pages](https://thekester.github.io/leas-archive/) propose une recherche JavaScript dans un petit catalogue local OpenStax et interroge Open Library à la demande pour les livres signalés en accès complet public. Il n'héberge aucun texte intégral. Les conditions et droits des ouvrages externes restent ceux de leurs sources. Ce catalogue statique ne remplace pas le moteur de recherche du serveur applicatif, qui demande une configuration distincte.
 
 Les administrateurs de chaque instance sont responsables des donnees et des liens qu'ils configurent. N'importez et ne rendez accessibles que des contenus dont la diffusion est autorisee dans votre juridiction. Le code source ouvert ne confere aucun droit supplementaire sur les oeuvres referencees. Voir [NOTICE.md](NOTICE.md).
 

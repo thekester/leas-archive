@@ -110,12 +110,14 @@
     .book { min-width: 0; padding: 14px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
     .book h3 { margin: 0 0 2px; font-size: 1rem; line-height: 1.35; }
     .book .authors, .book .description, .book .subjects { margin: 0; color: var(--muted); font-size: .9rem; }
+    .book .year, .book .source-note { margin: 5px 0 0; color: var(--muted); font-size: .82rem; }
     .book .description { padding-top: 6px; }
     .book .subjects { padding-top: 7px; font-size: .82rem; }
     .book-links { display: flex; gap: 13px; margin-top: 9px; font-size: .88rem; font-weight: 650; }
     .book-links a { color: #85cafa; }
     :root[data-theme="light"] .book-links a { color: #075f98; }
     .empty { grid-column: 1 / -1; padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
+    .empty-link { grid-column: 1 / -1; justify-self: center; }
     .catalog-note { margin: 10px 2px 0; color: var(--muted); font-size: .85rem; }
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding: 17px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
     dialog { width: min(520px, calc(100% - 28px)); padding: 0; border: 1px solid #4d5960; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
@@ -156,7 +158,7 @@
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
@@ -187,9 +189,9 @@
       </div>
     </div>
     <div class="archive-strip" aria-label="Sources du catalogue">
-      <div class="archive-chip"><strong>Catalogue ouvert</strong><span>recherche locale · notices seulement</span></div>
-      <div class="archive-chip"><strong>OpenStax · 7</strong><span>manuels en accès éditeur</span></div>
-      <div class="archive-chip"><strong>Lea’s Archive</strong><span>projet logiciel indépendant</span></div>
+      <div class="archive-chip"><strong>Recherche de notices</strong><span>7 locales + Open Library</span></div>
+      <div class="archive-chip"><strong>OpenStax · 7</strong><span>manuels indexés localement</span></div>
+      <div class="archive-chip"><strong>Lea’s Archive</strong><span>aucun fichier hébergé ici</span></div>
     </div>
     <section class="share-panel" aria-label="Partager le projet">
       <div>
@@ -238,7 +240,7 @@
           <div class="column">
             <section class="panel search-panel" id="recherche" aria-labelledby="search-title">
               <h2 id="search-title">Recherche dans le catalogue</h2>
-              <p>Recherche par titre, auteur ou sujet parmi les notices disponibles sur cette page.</p>
+              <p>Recherche locale, puis consultation d’Open Library pour élargir les résultats aux livres signalés en accès complet public.</p>
               <form id="search-form" role="search">
                 <label class="visually-hidden" for="query">Mots-clés</label>
                 <input id="query" name="q" type="search" placeholder="Titre, auteur, ISBN, sujet…" autocomplete="off">
@@ -247,14 +249,14 @@
             </section>
             <section class="panel" aria-labelledby="overview-title">
               <h2 id="overview-title">Catalogue et périmètre</h2>
-              <p>Une petite sélection de manuels ouverts avec des liens vers leurs sources officielles. La recherche fonctionne directement dans le navigateur.</p>
-              <div class="metric-line"><span><strong>7</strong> notices</span><span><strong>1</strong> source éditoriale</span><span><strong>0</strong> fichiers hébergés</span></div>
+              <p>Le catalogue local contient des manuels OpenStax. Les recherches élargies interrogent Open Library à la demande ; les résultats restent sur leurs fiches sources.</p>
+              <div class="metric-line"><span><strong>7</strong> notices locales</span><span><strong>1</strong> catalogue externe</span><span><strong>0</strong> fichiers hébergés</span></div>
             </section>
           </div>
           <div class="column">
             <section class="panel" aria-labelledby="sources-title">
               <h2 id="sources-title">Sources consultables</h2>
-              <p>Les résultats pointent vers OpenStax. Chaque notice contient son propre lien vers la licence et les conditions du livre.</p>
+              <p>OpenStax et Open Library. Chaque résultat renvoie à sa source ; un accès public ne signifie pas automatiquement une autorisation de réutilisation.</p>
               <div class="pill-list" aria-label="Filtrer par sujet">
                 <button type="button" data-search="astronomie">Astronomie</button>
                 <button type="button" data-search="chimie">Chimie</button>
@@ -271,14 +273,14 @@
         </div>
 
         <section class="catalog-section" id="catalogue" aria-labelledby="catalogue-title">
-          <div class="catalog-heading"><h2 id="catalogue-title">Ressources ouvertes</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
+          <div class="catalog-heading"><h2 id="catalogue-title">Références trouvées</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
           <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
-          <p class="catalog-note">Catalogue limité aux notices présentes dans ce dépôt. Les ouvrages restent chez leurs éditeurs ; leurs conditions de réutilisation peuvent varier. Consulte les sources avant toute réutilisation.</p>
+          <p class="catalog-note">Les recherches Open Library sont limitées aux notices qu’Open Library signale en accès complet public. Ce statut ne garantit pas les droits de réutilisation dans tous les pays ; vérifie la fiche source. Lea’s Archive ne copie ni n’héberge les fichiers.</p>
         </section>
 
         <section class="panel" id="english" lang="en" style="margin-top: 18px">
           <h2>About Lea’s Archive</h2>
-          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. This page searches seven OpenStax records and links to the publisher; it hosts no full text, charges, donations, or subscriptions.</p>
+          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. Search combines seven local OpenStax records with public-access book listings from Open Library. It hosts no full text, charges, donations, or subscriptions.</p>
           <a href="https://github.com/thekester/leas-archive">View the source code</a>
         </section>
       </div>
