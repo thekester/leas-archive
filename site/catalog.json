@@ -1,0 +1,58 @@
+﻿[
+  {
+    "title": "Astronomy",
+    "authors": "Andrew Fraknoi, David Morrison, Sidney C. Wolff",
+    "subjects": ["astronomie", "sciences", "physique"],
+    "description": "Manuel d’introduction à l’astronomie : système solaire, étoiles, galaxies et cosmologie.",
+    "source": "https://openstax.org/books/astronomy/pages/1-introduction",
+    "license": "https://openstax.org/books/astronomy/pages/preface"
+  },
+  {
+    "title": "Chemistry",
+    "authors": "Paul Flowers et contributeurs",
+    "subjects": ["chimie", "sciences", "éducation"],
+    "description": "Manuel général de chimie, des bases aux réactions et à la chimie organique.",
+    "source": "https://openstax.org/books/chemistry/pages/1-introduction",
+    "license": "https://openstax.org/books/chemistry/pages/preface"
+  },
+  {
+    "title": "Introduction to Intellectual Property",
+    "authors": "David Kline, David Kappos et contributeurs",
+    "subjects": ["propriété intellectuelle", "droit", "éducation"],
+    "description": "Introduction aux brevets, au droit d’auteur, aux marques et à la propriété intellectuelle.",
+    "source": "https://openstax.org/books/introduction-intellectual-property/pages/1-introduction",
+    "license": "https://openstax.org/books/introduction-intellectual-property/pages/preface-and-foreword"
+  },
+  {
+    "title": "Physics",
+    "authors": "Texas Education Agency et contributeurs",
+    "subjects": ["physique", "sciences", "éducation"],
+    "description": "Cours de physique couvrant notamment le mouvement, l’énergie, les ondes, l’optique et l’électricité.",
+    "source": "https://openstax.org/books/physics/pages/1-introduction",
+    "license": "https://openstax.org/books/physics/pages/preface"
+  },
+  {
+    "title": "Principles of Macroeconomics 2e",
+    "authors": "Steven A. Greenlaw, David Shapiro et contributeurs",
+    "subjects": ["économie", "macroéconomie", "sciences sociales"],
+    "description": "Manuel d’introduction à la macroéconomie : croissance, emploi, inflation, monnaie et politiques publiques.",
+    "source": "https://openstax.org/books/principles-macroeconomics-2e/pages/1-introduction",
+    "license": "https://openstax.org/books/principles-macroeconomics-2e/pages/preface"
+  },
+  {
+    "title": "Principles of Microeconomics 2e",
+    "authors": "Steven A. Greenlaw, David Shapiro et contributeurs",
+    "subjects": ["économie", "microéconomie", "sciences sociales"],
+    "description": "Manuel d’introduction aux choix des consommateurs, aux entreprises, aux marchés et à l’offre et la demande.",
+    "source": "https://openstax.org/books/principles-microeconomics-2e/pages/1-introduction",
+    "license": "https://openstax.org/books/principles-microeconomics-2e/pages/preface"
+  },
+  {
+    "title": "University Physics, Volume 1",
+    "authors": "OpenStax contributors",
+    "subjects": ["physique", "mécanique", "sciences"],
+    "description": "Premier volume d’un cours universitaire de physique, consacré principalement à la mécanique.",
+    "source": "https://openstax.org/books/university-physics-volume-1/pages/1-introduction",
+    "license": "https://openstax.org/books/university-physics-volume-1/pages/preface"
+  }
+]
