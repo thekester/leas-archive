@@ -21,6 +21,7 @@ const pageLabel = document.querySelector("#page-label");
 const noticeDialog = document.querySelector("#notice-dialog");
 const noticeButton = document.querySelector("#acknowledge-notice");
 const themeToggle = document.querySelector("#theme-toggle");
+const languageToggle = document.querySelector("#language-toggle");
 const pageSize = 10;
 let catalog = [];
 let rawResults = [];
@@ -33,12 +34,99 @@ let activeController = null;
 let lastOpenLibraryRequest = 0;
 let statusOverride = "";
 let externalSearchUrl = "";
+let siteLanguage = "en";
+
+const frenchCopy = new Map(Object.entries({
+  "Important notice": "Avis important", "An independent project": "Un projet indépendant",
+  "Lea’s Archive is not the official Anna’s Archive website and is not affiliated with its creators or team.": "Lea’s Archive n’est pas le site officiel Anna’s Archive et n’est affilié ni à ses créateurs ni à son équipe.",
+  "We do not use “Anna’s Archive” as this site’s name or identity. Lea’s Archive is an independent, free, open-source software recreation.": "Nous n’utilisons pas « Anna’s Archive » comme nom ou identité de ce site. Lea’s Archive est une reproduction logicielle indépendante, gratuite et open source.",
+  "This catalogue contains a small set of records and links to publishers. No files are hosted here, and no payment or subscription is requested.": "Ce catalogue ne contient que quelques notices et des liens vers les éditeurs. Aucun fichier n’est hébergé ici ; aucun paiement ni abonnement n’est demandé.",
+  "I understand, continue": "J’ai compris, continuer", "View source code": "Voir le code source",
+  "Independent catalogue of open resources": "Catalogue indépendant de ressources ouvertes",
+  "Catalogue search": "Recherche de notices", "7 local + Open Library": "7 locales + Open Library",
+  "textbooks indexed locally": "manuels indexés localement", "no files hosted here": "aucun fichier hébergé ici",
+  "Share Lea’s Archive": "Partager Lea’s Archive", "Share this free catalogue and its open-source code.": "Fais découvrir ce catalogue gratuit et son code ouvert.",
+  "Source code": "Code source", "Project notice": "Avis du projet", "Contribute": "Proposer une contribution",
+  "Home": "Accueil", "Search the catalogue": "Rechercher dans le catalogue", "Search": "Chercher",
+  "No account · No subscription": "Sans compte · Sans abonnement", "Explore": "Explorer", "Open resources": "Ressources ouvertes",
+  "Project": "Projet", "Notice": "Avis", "Search the catalogue": "Recherche dans le catalogue",
+  "Search local records and public Open Library listings. Each entry shows whether a public digital edition is reported.": "Recherche locale et consultation des notices publiques d’Open Library. Chaque fiche précise si une édition numérique publique est signalée.",
+  "Keywords": "Mots-clés", "Title, author, ISBN, subject…": "Titre, auteur, ISBN, sujet…",
+  "Catalogue scope": "Catalogue et périmètre", "The local catalogue contains OpenStax textbooks. Broader searches query Open Library on demand; results link to their source records.": "Le catalogue local contient des manuels OpenStax. Les recherches élargies interrogent Open Library à la demande ; les résultats restent sur leurs fiches sources.",
+  "7 local records": "7 notices locales", "1 external catalogue": "1 catalogue externe", "0 hosted files": "0 fichiers hébergés",
+  "Catalogue sources": "Sources consultables", "OpenStax and Open Library. Every result links to its source; public access does not automatically grant reuse rights.": "OpenStax et Open Library. Chaque résultat renvoie à sa source ; un accès public ne signifie pas automatiquement une autorisation de réutilisation.",
+  "Astronomy": "Astronomie", "Chemistry": "Chimie", "Economics": "Économie", "Physics": "Physique", "Law": "Droit",
+  "Independent project": "Projet sans affiliation", "Lea’s Archive is not the real Anna’s Archive. Its name, design, and identity remain distinct. No account, donations, subscriptions, or payments.": "Lea’s Archive n’est pas le vrai Anna’s Archive. Le nom, le graphisme et l’identité de ce site restent distincts. Pas de compte, de don, d’abonnement ni de paiement.",
+  "Search results": "Résultats de recherche", "Title, author, subject…": "Titre, auteur, sujet…",
+  "Filter results": "Filtrer les résultats", "Filters": "Affiner", "Sort": "Trier", "Best match": "Pertinence",
+  "Title A to Z": "Titre A à Z", "Newest": "Plus récent", "Oldest": "Plus ancien", "Language": "Langue",
+  "All languages": "Toutes les langues", "English": "Anglais", "French": "Français", "Source": "Catalogue",
+  "All sources": "Toutes les sources", "Apply filters": "Appliquer les filtres",
+  "A record may describe a book without a free digital file. Check its source page for access details.": "Les notices peuvent décrire un livre sans fichier numérique libre. Consulte la fiche source pour son état d’accès.",
+  "← Previous": "← Précédent", "Next →": "Suivant →",
+  "Open Library pages provide public metadata, not files hosted here. Digital availability depends on each edition and its access status on the source page; Lea’s Archive does not copy or host files.": "Les fiches Open Library sont des métadonnées publiques, pas des fichiers hébergés ici. La disponibilité numérique dépend de chaque édition et le statut d’accès de la fiche source ; aucun fichier n’est copié ni hébergé par Lea’s Archive.",
+  "Lea’s Archive is free, independent, and open source.": "Lea’s Archive est gratuit, indépendant et open source.",
+  "Rights belong to the respective creators and are described by the source records.": "Les droits sur les ouvrages appartiennent à leurs ayants droit et sont indiqués par les sources."
+}));
+
+function t(english, french) {
+  return siteLanguage === "fr" ? (french || frenchCopy.get(english) || english) : english;
+}
+
+const localDescriptions = {
+  Astronomy: "An introductory astronomy textbook covering the solar system, stars, galaxies, and cosmology.",
+  Chemistry: "A general chemistry textbook, from the basics through reactions and organic chemistry.",
+  "Introduction to Intellectual Property": "An introduction to patents, copyright, trademarks, and intellectual property.",
+  Physics: "A physics course covering motion, energy, waves, optics, and electricity.",
+  "Principles of Macroeconomics 2e": "An introductory macroeconomics textbook covering growth, employment, inflation, money, and public policy.",
+  "Principles of Microeconomics 2e": "An introductory textbook on consumer choices, businesses, markets, and supply and demand.",
+  "University Physics, Volume 1": "The first volume of a university physics course, focused mainly on mechanics.",
+};
+const frenchSubjects = new Map([
+  ["astronomie", "astronomy"], ["sciences", "science"], ["physique", "physics"],
+  ["chimie", "chemistry"], ["éducation", "education"], ["économie", "economics"],
+  ["macroéconomie", "macroeconomics"], ["sciences sociales", "social sciences"],
+  ["propriété intellectuelle", "intellectual property"], ["droit", "law"],
+  ["mécanique", "mechanics"],
+]);
+
+const englishText = new WeakMap();
+
+function applyLanguage(language) {
+  siteLanguage = language === "fr" ? "fr" : "en";
+  document.documentElement.lang = siteLanguage;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const trimmed = node.nodeValue.trim();
+    if (!englishText.has(node)) englishText.set(node, trimmed);
+    const english = englishText.get(node);
+    const translated = siteLanguage === "fr" ? (frenchCopy.get(english) || english) : english;
+    if (trimmed) node.nodeValue = node.nodeValue.replace(trimmed, translated);
+  }
+  const attributes = siteLanguage === "fr"
+    ? [["#top-query", "placeholder", "Search the catalogue", "Rechercher dans le catalogue"], ["#query", "placeholder", "Title, author, ISBN, subject…", "Titre, auteur, ISBN, sujet…"], ["#catalog-query", "placeholder", "Title, author, subject…", "Titre, auteur, sujet…"], ["#language-toggle", "aria-label", "Show the site in English", "Afficher le site en anglais"], ["#theme-toggle", "aria-label", "Switch to light theme", "Activer le thème clair"], [".nav-links", "aria-label", "Main navigation", "Navigation principale"], [".side-nav", "aria-label", "Secondary navigation", "Navigation secondaire"], [".archive-strip", "aria-label", "Catalogue sources", "Sources du catalogue"], [".share-panel", "aria-label", "Share the project", "Partager le projet"], [".pill-list", "aria-label", "Filter by subject", "Filtrer par sujet"], ["#pagination", "aria-label", "Pagination", "Pagination"], ["#filters-form", "aria-label", "Filter results", "Filtrer les résultats"]]
+    : [["#top-query", "placeholder", "Rechercher dans le catalogue", "Search the catalogue"], ["#query", "placeholder", "Titre, auteur, ISBN, sujet…", "Title, author, ISBN, subject…"], ["#catalog-query", "placeholder", "Titre, auteur, sujet…", "Title, author, subject…"], ["#language-toggle", "aria-label", "Afficher le site en anglais", "Show the site in English"], ["#theme-toggle", "aria-label", "Activer le thème clair", "Switch to light theme"], [".nav-links", "aria-label", "Navigation principale", "Main navigation"], [".side-nav", "aria-label", "Navigation secondaire", "Secondary navigation"], [".archive-strip", "aria-label", "Sources du catalogue", "Catalogue sources"], [".share-panel", "aria-label", "Partager le projet", "Share the project"], [".pill-list", "aria-label", "Filtrer par sujet", "Filter by subject"], ["#pagination", "aria-label", "Pagination", "Pagination"], ["#filters-form", "aria-label", "Filtrer les résultats", "Filter results"]];
+  for (const [selector, name, french, english] of attributes) {
+    const target = document.querySelector(selector);
+    if (target) target.setAttribute(name, siteLanguage === "fr" ? french : english);
+  }
+  languageToggle.textContent = siteLanguage === "fr" ? "EN" : "FR";
+  languageToggle.setAttribute("aria-pressed", String(siteLanguage === "fr"));
+  document.title = t("Lea's Archive — independent catalogue", "Lea’s Archive — catalogue indépendant");
+  document.querySelector('meta[name="description"]').content = t(
+    "Lea's Archive: an independent catalogue of open resources, with search and links to source records.",
+    "Lea's Archive : catalogue indépendant de ressources ouvertes, avec recherche locale et liens vers les sources.",
+  );
+  applyTheme(document.documentElement.dataset.theme || "dark");
+  renderResults();
+}
 
 function normalize(value) {
   return String(value || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("fr");
+    .toLocaleLowerCase(siteLanguage);
 }
 
 function element(tag, className, text) {
@@ -80,7 +168,7 @@ function filteredResults() {
     };
     items.sort((a, b) => score(b) - score(a));
   } else if (sort === "title") {
-    items.sort((a, b) => a.title.localeCompare(b.title, "fr", { sensitivity: "base" }));
+      items.sort((a, b) => a.title.localeCompare(b.title, siteLanguage, { sensitivity: "base" }));
   } else if (sort === "newest" || sort === "oldest") {
     items.sort((a, b) => {
       const yearA = Number(a.year) || (sort === "newest" ? 0 : Number.MAX_SAFE_INTEGER);
@@ -96,8 +184,12 @@ function updateCount(total, loaded) {
     count.textContent = statusOverride;
     return;
   }
-  const resultLabel = `${total} résultat${total === 1 ? "" : "s"} parmi ${loaded} notice${loaded === 1 ? "" : "s"} chargée${loaded === 1 ? "" : "s"}`;
-  const remoteLabel = remoteCount ? ` · ${remoteCount} notices Open Library correspondantes` : "";
+  const resultLabel = siteLanguage === "fr"
+    ? `${total} résultat${total === 1 ? "" : "s"} parmi ${loaded} notice${loaded === 1 ? "" : "s"} chargée${loaded === 1 ? "" : "s"}`
+    : `${total} result${total === 1 ? "" : "s"} among ${loaded} loaded record${loaded === 1 ? "" : "s"}`;
+  const remoteLabel = remoteCount
+    ? (siteLanguage === "fr" ? ` · ${remoteCount} notices Open Library correspondantes` : ` · ${remoteCount} matching Open Library records`)
+    : "";
   count.textContent = `${resultLabel}${remoteLabel}`;
 }
 
@@ -112,9 +204,9 @@ function renderResults() {
   results.setAttribute("aria-busy", "false");
 
   if (!items.length) {
-    results.append(element("p", "empty", "Aucun résultat avec ces filtres dans les notices chargées."));
+    results.append(element("p", "empty", t("No results match these filters in the loaded records.", "Aucun résultat avec ces filtres dans les notices chargées.")));
     if (externalSearchUrl) {
-      const link = element("a", "empty-link", "Ouvrir cette recherche dans Open Library");
+      const link = element("a", "empty-link", t("Open this search in Open Library", "Ouvrir cette recherche dans Open Library"));
       link.href = externalSearchUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -127,34 +219,39 @@ function renderResults() {
       if (book.coverId && /^\d+$/.test(String(book.coverId))) {
         const image = document.createElement("img");
         image.src = `https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg?default=false`;
-        image.alt = `Couverture de ${book.title}`;
+        image.alt = t(`Cover of ${book.title}`, `Couverture de ${book.title}`);
         image.loading = "lazy";
         image.onerror = () => {
           image.remove();
-          cover.textContent = "Couverture non disponible";
+          cover.textContent = t("Cover unavailable", "Couverture non disponible");
         };
         cover.append(image);
       } else {
-        cover.textContent = "Couverture non disponible";
+        cover.textContent = t("Cover unavailable", "Couverture non disponible");
       }
       card.append(cover);
       const details = element("div", "book-details");
       details.append(element("h3", "", book.title));
-      const facts = [book.authors || "Auteur non renseigné", book.year].filter(Boolean);
+      const localAuthors = book.sourceType === "openstax" ? book.authors.replace(" et contributeurs", " and contributors") : book.authors;
+      const facts = [t(localAuthors || "Author not listed", book.authors || "Auteur non renseigné"), book.year].filter(Boolean);
       details.append(element("p", "authors", facts.join(" · ")));
-      if (book.publisher) details.append(element("p", "publisher", `Éditeur : ${book.publisher}`));
-      if (book.description) details.append(element("p", "description", book.description));
-      if (book.subjects?.length) details.append(element("p", "subjects", book.subjects.join(" · ")));
-      if (book.sourceNote) details.append(element("p", "source-note", book.sourceNote));
+      if (book.publisher) details.append(element("p", "publisher", `${t("Publisher:", "Éditeur :")} ${book.publisher}`));
+      if (book.description) details.append(element("p", "description", book.sourceType === "openstax"
+        ? t(localDescriptions[book.title] || book.description, book.description)
+        : book.description));
+      if (book.subjects?.length) details.append(element("p", "subjects", book.sourceType === "openstax"
+        ? book.subjects.map((subject) => siteLanguage === "en" ? (frenchSubjects.get(subject) || subject) : subject).join(" · ")
+        : book.subjects.join(" · ")));
+      if (book.sourceNote) details.append(element("p", "source-note", t(book.sourceNote, book.sourceNoteFr)));
 
       const links = element("div", "book-links");
-      const source = element("a", "", book.sourceLabel || "Lire chez OpenStax");
+      const source = element("a", "", t(book.sourceLabel || "Read on OpenStax", book.sourceLabelFr || "Lire chez OpenStax"));
       source.href = book.source;
       source.target = "_blank";
       source.rel = "noopener noreferrer";
       links.append(source);
       if (book.license) {
-        const license = element("a", "", "Licence et conditions");
+        const license = element("a", "", t("License and terms", "Licence et conditions"));
         license.href = book.license;
         license.target = "_blank";
         license.rel = "noopener noreferrer";
@@ -167,8 +264,10 @@ function renderResults() {
   }
 
   if (remoteTotal > remoteCount && externalSearchUrl) {
-    const note = element("p", "result-limit", `Open Library annonce ${remoteTotal.toLocaleString("fr-FR")} correspondances avant affinage ; Lea’s Archive a chargé ${remoteCount} notices correspondantes parmi les 100 premières consultées.`);
-    const link = element("a", "", "Continuer la recherche sur Open Library");
+    const note = element("p", "result-limit", siteLanguage === "fr"
+      ? `Open Library annonce ${remoteTotal.toLocaleString("fr-FR")} correspondances avant affinage ; Lea’s Archive a chargé ${remoteCount} notices correspondantes parmi les 100 premières consultées.`
+      : `Open Library reports ${remoteTotal.toLocaleString("en-US")} matches before filtering; Lea’s Archive found ${remoteCount} matching records among the first 100 checked.`);
+    const link = element("a", "", t("Continue searching on Open Library", "Continuer la recherche sur Open Library"));
     link.href = externalSearchUrl;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -179,7 +278,7 @@ function renderResults() {
   pagination.hidden = totalPages <= 1;
   previousPage.disabled = currentPage <= 1;
   nextPage.disabled = currentPage >= totalPages;
-  pageLabel.textContent = `Page ${currentPage} / ${totalPages}`;
+  pageLabel.textContent = t(`Page ${currentPage} of ${totalPages}`, `Page ${currentPage} / ${totalPages}`);
 }
 
 function localMatchesFor(term) {
@@ -189,7 +288,9 @@ function localMatchesFor(term) {
       book.title,
       book.authors,
       book.description,
+      localDescriptions[book.title],
       ...book.subjects,
+      ...book.subjects.map((subject) => frenchSubjects.get(subject) || ""),
     ].join(" "));
     return terms.every((part) => searchable.includes(part));
   });
@@ -236,6 +337,13 @@ function openLibraryRecords(docs, term) {
         : (typeof doc.first_sentence === "string" ? doc.first_sentence : ""),
       subjects: Array.isArray(doc.subject) ? doc.subject.slice(0, 5) : [],
       sourceNote: doc.ebook_access === "public"
+        ? "Open Library · public digital access reported"
+        : doc.ebook_access === "borrowable"
+          ? "Open Library · digital lending, subject to availability"
+          : doc.ebook_access === "printdisabled"
+            ? "Open Library · controlled digital access"
+            : "Open Library · catalogue record, no public digital access reported",
+      sourceNoteFr: doc.ebook_access === "public"
         ? "Open Library · accès numérique public signalé"
         : doc.ebook_access === "borrowable"
           ? "Open Library · emprunt numérique selon disponibilité"
@@ -244,7 +352,8 @@ function openLibraryRecords(docs, term) {
             : "Open Library · notice de catalogue, aucun accès numérique public signalé",
       sourceType: "openlibrary",
       source: `https://openlibrary.org${doc.key}`,
-      sourceLabel: "Fiche Open Library",
+      sourceLabel: "Open Library record",
+      sourceLabelFr: "Fiche Open Library",
       license: "",
     }));
 }
@@ -306,7 +415,7 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
     return;
   }
 
-  statusOverride = "Recherche locale et Open Library…";
+  statusOverride = t("Searching local records and Open Library…", "Recherche locale et Open Library…");
   currentPage = 1;
   results.setAttribute("aria-busy", "true");
   renderResults();
@@ -348,8 +457,8 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
     remoteTotal = 0;
     currentPage = requestedPage;
     statusOverride = error.name === "AbortError"
-      ? "Open Library n’a pas répondu à temps · résultats locaux affichés"
-      : "Open Library indisponible · résultats locaux affichés";
+      ? t("Open Library timed out · showing local results", "Open Library n’a pas répondu à temps · résultats locaux affichés")
+      : t("Open Library is unavailable · showing local results", "Open Library indisponible · résultats locaux affichés");
     renderResults();
   } finally {
     window.clearTimeout(timeout);
@@ -409,13 +518,22 @@ function applyTheme(theme) {
   const light = theme === "light";
   document.documentElement.dataset.theme = light ? "light" : "dark";
   themeToggle.setAttribute("aria-pressed", String(light));
-  themeToggle.setAttribute("aria-label", light ? "Activer le thème sombre" : "Activer le thème clair");
-  themeToggle.textContent = light ? "Thème sombre" : "Thème clair";
+  themeToggle.setAttribute("aria-label", light
+    ? t("Switch to dark theme", "Activer le thème sombre")
+    : t("Switch to light theme", "Activer le thème clair"));
+  themeToggle.textContent = light ? t("Dark theme", "Thème sombre") : t("Light theme", "Thème clair");
 }
 
 let savedTheme = "dark";
 try { savedTheme = localStorage.getItem("leas-archive-theme") || "dark"; } catch { /* use dark theme */ }
 applyTheme(savedTheme);
+try { siteLanguage = localStorage.getItem("leas-archive-language") === "fr" ? "fr" : "en"; } catch { siteLanguage = "en"; }
+applyLanguage(siteLanguage);
+languageToggle.addEventListener("click", () => {
+  const next = siteLanguage === "fr" ? "en" : "fr";
+  applyLanguage(next);
+  try { localStorage.setItem("leas-archive-language", next); } catch { /* language still works for this visit */ }
+});
 themeToggle.addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
   applyTheme(next);
@@ -447,7 +565,7 @@ fetch("catalog.json")
     }
   })
   .catch(() => {
-    count.textContent = "Catalogue local indisponible";
+    count.textContent = t("Local catalogue unavailable", "Catalogue local indisponible");
     results.setAttribute("aria-busy", "false");
-    results.append(element("p", "empty", "Le catalogue local n’a pas pu être chargé. Essaie une recherche Open Library ou consulte le code source."));
+    results.append(element("p", "empty", t("The local catalogue could not be loaded. Try an Open Library search or check the source code.", "Le catalogue local n’a pas pu être chargé. Essaie une recherche Open Library ou consulte le code source.")));
   });

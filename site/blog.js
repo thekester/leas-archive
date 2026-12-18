@@ -5,7 +5,7 @@ const entries = document.querySelector("#entries");
 const themeToggle = document.querySelector("#theme-toggle");
 
 function normalized(value) {
-  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en");
 }
 
 function render(posts, query) {
@@ -15,11 +15,11 @@ function render(posts, query) {
     return terms.every((term) => text.includes(term));
   });
   entries.replaceChildren();
-  count.textContent = `${matches.length} référence${matches.length === 1 ? "" : "s"}`;
+  count.textContent = `${matches.length} entr${matches.length === 1 ? "y" : "ies"}`;
   if (!matches.length) {
     const empty = document.createElement("p");
     empty.className = "empty";
-    empty.textContent = "Aucune note ne correspond à cette recherche.";
+    empty.textContent = "No notes match this search.";
     entries.append(empty);
   }
   for (const post of matches) {
@@ -27,7 +27,7 @@ function render(posts, query) {
     article.className = "entry";
     const date = document.createElement("time");
     date.dateTime = post.date;
-    date.textContent = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${post.date}T12:00:00Z`));
+    date.textContent = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${post.date}T12:00:00Z`));
     const title = document.createElement("h3");
     title.textContent = post.title;
     title.lang = "en";
@@ -37,7 +37,7 @@ function render(posts, query) {
     link.href = post.source;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = "Consulter la page source (non vérifiée)";
+    link.textContent = "View source page (unverified)";
     article.append(date, title, summary, link);
     entries.append(article);
   }
@@ -66,7 +66,7 @@ function applyTheme(theme) {
   const light = theme === "light";
   document.documentElement.dataset.theme = light ? "light" : "dark";
   themeToggle.setAttribute("aria-pressed", String(light));
-  themeToggle.textContent = light ? "Thème sombre" : "Thème clair";
+  themeToggle.textContent = light ? "Dark theme" : "Light theme";
 }
 
 let savedTheme = "dark";
@@ -81,19 +81,19 @@ themeToggle.addEventListener("click", () => {
 queryInput.value = new URLSearchParams(location.search).get("q") || "";
 fetch("blog.json")
   .then((response) => {
-    if (!response.ok) throw new Error("notes indisponibles");
+    if (!response.ok) throw new Error("notes unavailable");
     return response.json();
   })
   .then((data) => {
-    if (!Array.isArray(data)) throw new Error("format de notes invalide");
+    if (!Array.isArray(data)) throw new Error("invalid notes format");
     window.posts = data.sort((a, b) => b.date.localeCompare(a.date));
     render(window.posts, queryInput.value);
   })
   .catch(() => {
-    count.textContent = "Notes indisponibles";
+    count.textContent = "Notes unavailable";
     entries.setAttribute("aria-busy", "false");
     const message = document.createElement("p");
     message.className = "empty";
-    message.textContent = "Les notes locales n’ont pas pu être chargées.";
+    message.textContent = "Local notes could not be loaded.";
     entries.append(message);
   });

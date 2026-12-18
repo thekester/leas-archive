@@ -1,11 +1,11 @@
 ﻿<!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Lea's Archive : catalogue indépendant de ressources ouvertes, avec recherche locale et liens vers les sources.">
+  <meta name="description" content="Lea's Archive: an independent catalogue of open resources, with search and links to source records.">
   <meta name="theme-color" content="#202223">
-  <title>Lea's Archive — catalogue indépendant</title>
+  <title>Lea's Archive — independent catalogue</title>
   <style>
     :root {
       color-scheme: dark;
@@ -186,21 +186,21 @@
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js?v=7"></script>
+  <script defer src="app.js?v=8"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
     <div class="dialog-content">
-      <p class="dialog-kicker">Avis important</p>
-      <h2 id="notice-title">Un projet indépendant</h2>
+      <p class="dialog-kicker">Important notice</p>
+      <h2 id="notice-title">An independent project</h2>
       <div id="notice-copy">
-        <p><strong>Lea’s Archive n’est pas le site officiel Anna’s Archive et n’est affilié ni à ses créateurs ni à son équipe.</strong></p>
-        <p>Nous n’utilisons pas « Anna’s Archive » comme nom ou identité de ce site. Lea’s Archive est une reproduction logicielle indépendante, gratuite et open source.</p>
-        <p>Ce catalogue ne contient que quelques notices et des liens vers les éditeurs. Aucun fichier n’est hébergé ici ; aucun paiement ni abonnement n’est demandé.</p>
+        <p><strong>Lea’s Archive is not the official Anna’s Archive website and is not affiliated with its creators or team.</strong></p>
+        <p>We do not use “Anna’s Archive” as this site’s name or identity. Lea’s Archive is an independent, free, open-source software recreation.</p>
+        <p>This catalogue contains a small set of records and links to publishers. No files are hosted here, and no payment or subscription is requested.</p>
       </div>
       <div class="dialog-actions">
-        <button id="acknowledge-notice" type="button" autofocus>J’ai compris, continuer</button>
-        <a href="https://github.com/thekester/leas-archive">Voir le code source</a>
+        <button id="acknowledge-notice" type="button" autofocus>I understand, continue</button>
+        <a href="https://github.com/thekester/leas-archive">View source code</a>
       </div>
     </div>
   </dialog>
@@ -209,41 +209,41 @@
     <div class="brand-row">
       <div>
         <h1 class="brand">Lea’s Archive</h1>
-        <p class="brand-sub">Catalogue indépendant de ressources ouvertes</p>
+        <p class="brand-sub">Independent catalogue of open resources</p>
       </div>
       <div class="top-actions">
-        <button class="small-button" id="theme-toggle" type="button" aria-pressed="false" aria-label="Activer le thème clair">Thème clair</button>
-        <a class="small-button" href="#english" lang="en">EN</a>
+        <button class="small-button" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to light theme">Light theme</button>
+        <button class="small-button" id="language-toggle" type="button" aria-label="Afficher le site en français">FR</button>
       </div>
     </div>
     <div class="archive-strip" aria-label="Sources du catalogue">
-      <div class="archive-chip"><strong>Recherche de notices</strong><span>7 locales + Open Library</span></div>
-      <div class="archive-chip"><strong>OpenStax · 7</strong><span>manuels indexés localement</span></div>
-      <div class="archive-chip"><strong>Lea’s Archive</strong><span>aucun fichier hébergé ici</span></div>
+      <div class="archive-chip"><strong>Catalogue search</strong><span>7 local + Open Library</span></div>
+      <div class="archive-chip"><strong>OpenStax · 7</strong><span>textbooks indexed locally</span></div>
+      <div class="archive-chip"><strong>Lea’s Archive</strong><span>no files hosted here</span></div>
     </div>
     <section class="share-panel" aria-label="Partager le projet">
       <div>
-        <h2>Partager Lea’s Archive</h2>
-        <p>Fais découvrir ce catalogue gratuit et son code ouvert.</p>
+        <h2>Share Lea’s Archive</h2>
+        <p>Share this free catalogue and its open-source code.</p>
       </div>
       <div class="share-actions">
-        <a href="https://github.com/thekester/leas-archive">Code source</a>
-        <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Avis du projet</a>
-        <a href="https://github.com/thekester/leas-archive/fork">Proposer une contribution</a>
+        <a href="https://github.com/thekester/leas-archive">Source code</a>
+        <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Project notice</a>
+        <a href="https://github.com/thekester/leas-archive/fork">Contribute</a>
       </div>
     </section>
     <div class="nav-row">
       <nav class="nav-links" aria-label="Navigation principale">
-        <a class="active" href="#top">Accueil</a>
+        <a class="active" href="#top">Home</a>
         <a href="#catalogue">Catalogue</a>
         <a href="blog.html">Blog</a>
       </nav>
       <form class="nav-search" id="top-search-form" role="search">
-        <label class="visually-hidden" for="top-query">Rechercher dans le catalogue</label>
-        <input id="top-query" type="search" placeholder="Rechercher dans le catalogue">
-        <button type="submit">Chercher</button>
+        <label class="visually-hidden" for="top-query">Search the catalogue</label>
+        <input id="top-query" type="search" placeholder="Search the catalogue">
+        <button type="submit">Search</button>
       </form>
-      <span class="nav-mark">Sans compte · Sans abonnement</span>
+      <span class="nav-mark">No account · No subscription</span>
     </div>
   </header>
 
@@ -251,17 +251,16 @@
     <div class="layout">
       <aside class="side-nav" aria-label="Navigation secondaire">
         <section class="side-group">
-          <h2>Explorer</h2>
-          <a class="active" href="#top">Accueil</a>
-          <a href="#recherche">Recherche</a>
-          <a href="#catalogue">Ressources ouvertes</a>
+          <h2>Explore</h2>
+          <a class="active" href="#top">Home</a>
+          <a href="#recherche">Search</a>
+          <a href="#catalogue">Open resources</a>
           <a href="blog.html">Blog</a>
         </section>
         <section class="side-group">
-          <h2>Projet</h2>
-          <a href="https://github.com/thekester/leas-archive">Code source</a>
-          <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Avis</a>
-          <a href="#english" lang="en">English</a>
+          <h2>Project</h2>
+          <a href="https://github.com/thekester/leas-archive">Source code</a>
+          <a href="https://github.com/thekester/leas-archive/blob/main/NOTICE.md">Notice</a>
         </section>
       </aside>
 
@@ -269,97 +268,97 @@
         <div class="panels">
           <div class="column">
             <section class="panel search-panel" id="recherche" aria-labelledby="search-title">
-              <h2 id="search-title">Recherche dans le catalogue</h2>
-              <p>Recherche locale et consultation des notices publiques d’Open Library. Chaque fiche précise si une édition numérique publique est signalée.</p>
+              <h2 id="search-title">Search the catalogue</h2>
+              <p>Search local records and public Open Library listings. Each entry shows whether a public digital edition is reported.</p>
               <form id="search-form" role="search">
-                <label class="visually-hidden" for="query">Mots-clés</label>
-                <input id="query" name="q" type="search" placeholder="Titre, auteur, ISBN, sujet…" autocomplete="off">
-                <button type="submit">Rechercher</button>
+                <label class="visually-hidden" for="query">Keywords</label>
+                <input id="query" name="q" type="search" placeholder="Title, author, ISBN, subject…" autocomplete="off">
+                <button type="submit">Search</button>
               </form>
             </section>
             <section class="panel" aria-labelledby="overview-title">
-              <h2 id="overview-title">Catalogue et périmètre</h2>
-              <p>Le catalogue local contient des manuels OpenStax. Les recherches élargies interrogent Open Library à la demande ; les résultats restent sur leurs fiches sources.</p>
-              <div class="metric-line"><span><strong>7</strong> notices locales</span><span><strong>1</strong> catalogue externe</span><span><strong>0</strong> fichiers hébergés</span></div>
+              <h2 id="overview-title">Catalogue scope</h2>
+              <p>The local catalogue contains OpenStax textbooks. Broader searches query Open Library on demand; results link to their source records.</p>
+              <div class="metric-line"><span><strong>7</strong> local records</span><span><strong>1</strong> external catalogue</span><span><strong>0</strong> hosted files</span></div>
             </section>
           </div>
           <div class="column">
             <section class="panel" aria-labelledby="sources-title">
-              <h2 id="sources-title">Sources consultables</h2>
-              <p>OpenStax et Open Library. Chaque résultat renvoie à sa source ; un accès public ne signifie pas automatiquement une autorisation de réutilisation.</p>
+              <h2 id="sources-title">Catalogue sources</h2>
+              <p>OpenStax and Open Library. Every result links to its source; public access does not automatically grant reuse rights.</p>
               <div class="pill-list" aria-label="Filtrer par sujet">
-                <button type="button" data-search="astronomie">Astronomie</button>
-                <button type="button" data-search="chimie">Chimie</button>
-                <button type="button" data-search="économie">Économie</button>
-                <button type="button" data-search="physique">Physique</button>
-                <button type="button" data-search="propriété intellectuelle">Droit</button>
+                <button type="button" data-search="astronomy">Astronomy</button>
+                <button type="button" data-search="chemistry">Chemistry</button>
+                <button type="button" data-search="economics">Economics</button>
+                <button type="button" data-search="physics">Physics</button>
+                <button type="button" data-search="intellectual property">Law</button>
               </div>
             </section>
             <section class="panel warning-panel">
-              <h2>Projet sans affiliation</h2>
-              <p>Lea’s Archive n’est pas le vrai Anna’s Archive. Le nom, le graphisme et l’identité de ce site restent distincts. Pas de compte, de don, d’abonnement ni de paiement.</p>
+              <h2>Independent project</h2>
+              <p>Lea’s Archive is not the real Anna’s Archive. Its name, design, and identity remain distinct. No account, donations, subscriptions, or payments.</p>
             </section>
           </div>
         </div>
 
         <section class="catalog-section" id="catalogue" aria-labelledby="catalogue-title">
-          <div class="catalog-heading"><h2 id="catalogue-title">Résultats de recherche</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
+          <div class="catalog-heading"><h2 id="catalogue-title">Search results</h2><span id="count" aria-live="polite">Loading catalogue…</span></div>
           <form class="catalog-search" id="catalog-search-form" role="search">
-            <label class="visually-hidden" for="catalog-query">Rechercher dans le catalogue</label>
-            <input id="catalog-query" type="search" placeholder="Titre, auteur, sujet…" autocomplete="off">
-            <button type="submit">Rechercher</button>
+            <label class="visually-hidden" for="catalog-query">Search the catalogue</label>
+            <input id="catalog-query" type="search" placeholder="Title, author, subject…" autocomplete="off">
+            <button type="submit">Search</button>
           </form>
           <div class="result-browser">
-            <form class="filter-panel" id="filters-form" aria-label="Filtrer les résultats">
-              <h3>Affiner</h3>
-              <label class="filter-field" for="sort-filter"><span>Trier</span>
+            <form class="filter-panel" id="filters-form" aria-label="Filter results">
+              <h3>Filters</h3>
+              <label class="filter-field" for="sort-filter"><span>Sort</span>
                 <select id="sort-filter" name="sort">
-                  <option value="relevance">Pertinence</option>
-                  <option value="title">Titre A à Z</option>
-                  <option value="newest">Plus récent</option>
-                  <option value="oldest">Plus ancien</option>
+                  <option value="relevance">Best match</option>
+                  <option value="title">Title A to Z</option>
+                  <option value="newest">Newest</option>
+                  <option value="oldest">Oldest</option>
                 </select>
               </label>
-              <label class="filter-field" for="language-filter"><span>Langue</span>
+              <label class="filter-field" for="language-filter"><span>Language</span>
                 <select id="language-filter" name="language">
-                  <option value="all">Toutes les langues</option>
-                  <option value="en">Anglais</option>
-                  <option value="fr">Français</option>
+                  <option value="all">All languages</option>
+                  <option value="en">English</option>
+                  <option value="fr">French</option>
                 </select>
               </label>
-              <label class="filter-field" for="source-filter"><span>Catalogue</span>
+              <label class="filter-field" for="source-filter"><span>Source</span>
                 <select id="source-filter" name="source">
-                  <option value="all">Toutes les sources</option>
+                  <option value="all">All sources</option>
                   <option value="openstax">OpenStax</option>
                   <option value="openlibrary">Open Library</option>
                 </select>
               </label>
-              <button type="submit">Appliquer les filtres</button>
-              <p class="filter-note">Les notices peuvent décrire un livre sans fichier numérique libre. Consulte la fiche source pour son état d’accès.</p>
+              <button type="submit">Apply filters</button>
+              <p class="filter-note">A record may describe a book without a free digital file. Check its source page for access details.</p>
             </form>
             <div class="results-main">
               <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
               <nav class="pagination" id="pagination" aria-label="Pagination" hidden>
-                <button id="previous-page" type="button">← Précédent</button>
+                <button id="previous-page" type="button">← Previous</button>
                 <span id="page-label"></span>
-                <button id="next-page" type="button">Suivant →</button>
+                <button id="next-page" type="button">Next →</button>
               </nav>
             </div>
           </div>
-          <p class="catalog-note">Les fiches Open Library sont des métadonnées publiques, pas des fichiers hébergés ici. La disponibilité numérique dépend de chaque édition et le statut d’accès de la fiche source ; aucun fichier n’est copié ni hébergé par Lea’s Archive.</p>
+          <p class="catalog-note">Open Library pages provide public metadata, not files hosted here. Digital availability depends on each edition and its access status on the source page; Lea’s Archive does not copy or host files.</p>
         </section>
 
         <section class="panel" id="english" lang="en" style="margin-top: 18px">
           <h2>About Lea’s Archive</h2>
-          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. Search combines seven local OpenStax records with public-access book listings from Open Library. It hosts no full text, charges, donations, or subscriptions.</p>
+          <p>Lea’s Archive is an independent, free, open-source software recreation. It is not the official Anna’s Archive website and is not affiliated with its creators or team. Search combines seven local OpenStax records with book listings from Open Library. It hosts no full text, charges, donations, or subscriptions.</p>
           <a href="https://github.com/thekester/leas-archive">View the source code</a>
         </section>
       </div>
     </div>
   </main>
   <footer class="shell">
-    <span>Lea’s Archive est gratuit, indépendant et open source.</span>
-    <span>Les droits sur les ouvrages appartiennent à leurs ayants droit et sont indiqués par les sources.</span>
+      <span>Lea’s Archive is free, independent, and open source.</span>
+      <span>Rights belong to the respective creators and are described by the source records.</span>
   </footer>
 </body>
 </html>

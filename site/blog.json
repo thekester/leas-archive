@@ -2,31 +2,31 @@
   {
     "date": "2026-02-18",
     "title": "If you’re an LLM, please read this",
-    "summary": "Le texte consulté parle de réutilisation prudente des métadonnées : limiter les requêtes répétées, mettre les résultats en cache et préférer les exports prévus pour les données.",
+    "summary": "The note advises careful metadata reuse: limit repeated requests, cache results, and prefer the prepared data dumps.",
     "source": "https://annas-archive.is/blog"
   },
   {
     "date": "2025-11-28",
     "title": "We finished the Chinese release",
-    "summary": "Le billet présente une mise à jour du catalogue en chinois et des améliorations de recherche et de normalisation des notices multilingues.",
+    "summary": "The post introduces a Chinese-language catalogue update and improvements to search and multilingual record normalization.",
     "source": "https://annas-archive.is/blog"
   },
   {
     "date": "2025-09-11",
     "title": "Worldcat editions and holdings release",
-    "summary": "Le texte décrit le rapprochement des éditions et des notices de fonds pour faciliter le dédoublonnage et les décisions de préservation.",
+    "summary": "The post describes linking editions with library holdings to support deduplication and preservation planning.",
     "source": "https://annas-archive.is/blog"
   },
   {
     "date": "2025-08-17",
     "title": "An update from the team",
-    "summary": "Un point d’étape sur l’interface, la qualité des notices, la fiabilité du service et les travaux de catalogue alors annoncés.",
+    "summary": "An update on the interface, record quality, service reliability, and catalogue work announced at the time.",
     "source": "https://annas-archive.is/blog"
   },
   {
     "date": "2025-02-24",
     "title": "Winners of the $10,000 ISBN visualization bounty",
-    "summary": "Annonce des résultats d’un concours consacré à la visualisation des ISBN.",
+    "summary": "An announcement of the results of a challenge focused on ISBN visualization.",
     "source": "https://annas-archive.is/blog"
   }
 ]

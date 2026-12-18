@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Notes de Lea’s Archive et références bibliographiques sur le fonctionnement des catalogues ouverts.">
+  <meta name="description" content="Lea’s Archive notes and bibliographic references about open catalogues.">
   <meta name="theme-color" content="#202223">
   <title>Blog — Lea’s Archive</title>
   <style>
@@ -50,36 +50,36 @@
     footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; padding:16px 0 28px; border-top:1px solid var(--line); color:var(--muted); font-size:.88rem; }
     @media(max-width:600px) { .shell{width:calc(100% - 22px)} .top-row{align-items:flex-start} .intro,.entry{padding:15px} }
   </style>
-  <script defer src="blog.js?v=1"></script>
+  <script defer src="blog.js?v=2"></script>
 </head>
 <body>
   <header class="shell">
     <div class="top-row">
-      <div><h1>Lea’s Archive</h1><p class="brand-sub">Blog et références de catalogue</p></div>
-      <div class="actions"><button class="button" id="theme-toggle" type="button" aria-pressed="false">Thème clair</button></div>
+      <div><h1>Lea’s Archive</h1><p class="brand-sub">Blog and catalogue references</p></div>
+      <div class="actions"><button class="button" id="theme-toggle" type="button" aria-pressed="false">Light theme</button></div>
     </div>
     <nav aria-label="Navigation principale">
-      <a href="./">Accueil</a>
+      <a href="./">Home</a>
       <a href="./#catalogue">Catalogue</a>
       <a href="blog.html" aria-current="page">Blog</a>
     </nav>
   </header>
   <main class="shell">
     <section class="intro" aria-labelledby="page-title">
-      <h2 id="page-title">Notes et publications</h2>
-      <p>Cette page rassemble des résumés rédigés pour Lea’s Archive et des références bibliographiques consultées lors de l’étude des catalogues d’archives.</p>
+      <h2 id="page-title">Notes and publications</h2>
+      <p>This page collects summaries written for Lea’s Archive and references consulted while studying archive catalogues.</p>
     </section>
     <aside class="notice" role="note">
-      <p><strong>Source à vérifier :</strong> les cinq titres ci-dessous ont été relevés sur la page <code>annas-archive.is/blog</code> le 18 décembre 2026. Le domaine affiché présente aussi une offre payante, alors que des comptes rendus récents parlent de la fermeture du service. Lea’s Archive ne confirme pas que ces pages sont officielles et ne republie pas leurs articles complets. Nous ne demandons jamais d’argent. <a href="https://korben.info/en/annas-archive-cut-off-servers-probable-end.html" target="_blank" rel="noopener noreferrer">Contexte et mise en garde</a>.</p>
+      <p><strong>Source note:</strong> the five titles below were listed on <code>annas-archive.is/blog</code> on December 18, 2026. That domain also displays a paid offer, while recent reports discuss the service’s shutdown. Lea’s Archive cannot verify that those pages are official and does not republish their full articles. We never ask for money. <a href="https://korben.info/en/annas-archive-cut-off-servers-probable-end.html" target="_blank" rel="noopener noreferrer">Context and caution</a>.</p>
     </aside>
     <form class="controls" id="blog-search" role="search">
-      <label class="visually-hidden" for="query">Rechercher dans les titres et résumés</label>
-      <input id="query" type="search" name="q" placeholder="Rechercher dans les notes…" autocomplete="off">
-      <button type="submit">Chercher</button>
+      <label class="visually-hidden" for="query">Search titles and summaries</label>
+      <input id="query" type="search" name="q" placeholder="Search the notes…" autocomplete="off">
+      <button type="submit">Search</button>
     </form>
-    <p class="count" id="count" aria-live="polite">Chargement des notes…</p>
+    <p class="count" id="count" aria-live="polite">Loading notes…</p>
     <section class="entries" id="entries" aria-live="polite" aria-busy="true"></section>
   </main>
-  <footer class="shell"><span>Lea’s Archive est un projet gratuit et indépendant.</span><a href="https://github.com/thekester/leas-archive">Code source</a></footer>
+  <footer class="shell"><span>Lea’s Archive is free and independent.</span><a href="https://github.com/thekester/leas-archive">Source code</a></footer>
 </body>
 </html>
