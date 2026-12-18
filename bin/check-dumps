@@ -1,0 +1,106 @@
+#!/bin/bash
+
+set -eu -o pipefail
+
+# Run this script by running: ./run cmd bin/check-dumps
+# Feel free to comment out steps in order to retry failed parts of this script, when necessary.
+# Dump scripts are idempotent, and can be rerun without losing too much work.
+
+check-elasticsearch() {
+    rm -rf /data-dumps/elasticsearch
+    mkdir /data-dumps/elasticsearch
+    cd /data-dumps/elasticsearch || exit 1
+
+    # https://github.com/elasticsearch-dump/elasticsearch-dump/issues/651#issuecomment-564545317
+    export NODE_OPTIONS="--max-old-space-size=16384"
+
+    # Very verbose without --quiet
+    # Don't set parallel= too high, might run out of memory.
+    multielasticdump \
+        --quiet \
+        --input=http://elasticsearch:9200 \
+        --output=/data-dumps/elasticsearch \
+        --match='aarecords.*' \
+        --parallel=50 \
+        --limit=3000 \
+        --includeType=data,mapping
+
+    python3 /app/bin/sort-dumps-json.py /data-dumps/elasticsearch/*.json
+}
+
+check-elasticsearchaux() {
+    rm -rf /data-dumps/elasticsearchaux
+    mkdir /data-dumps/elasticsearchaux
+    cd /data-dumps/elasticsearchaux || exit 1
+
+    # https://github.com/elasticsearch-dump/elasticsearch-dump/issues/651#issuecomment-564545317
+    export NODE_OPTIONS="--max-old-space-size=16384"
+
+    # Very verbose without --quiet
+    # Don't set parallel= too high, might run out of memory.
+    multielasticdump \
+        --quiet \
+        --input=http://elasticsearchaux:9201 \
+        --output=/data-dumps/elasticsearchaux \
+        --match='aarecords.*' \
+        --parallel=50 \
+        --limit=3000 \
+        --includeType=data,mapping
+
+    python3 /app/bin/sort-dumps-json.py /data-dumps/elasticsearchaux/*.json
+}
+
+check-mariadb() {
+    rm -rf /data-dumps/mariadb
+    mkdir /data-dumps/mariadb
+    cd /data-dumps/mariadb || exit 1
+
+    mydumper \
+        --threads 32 \
+        --exit-if-broken-table-found \
+        --tz-utc \
+        --host mariadb \
+        --user root \
+        --password password \
+        --database allthethings \
+        --verbose 3 \
+        --long-query-guard 999999 \
+        --sync-thread-lock-mode NO_LOCK \
+        --order-by-primary \
+        --omit-from-file /app/data-imports/scripts/dump_mariadb_omit_tables.txt \
+        --outputdir /data-dumps/mariadb
+
+    # Remove first and last lines
+    mv /data-dumps/mariadb/metadata /data-dumps/mariadb/metadata-orig
+    sed '1d;$d' /data-dumps/mariadb/metadata-orig > /data-dumps/mariadb/metadata
+    rm /data-dumps/mariadb/metadata-orig
+}
+
+flask cli dbreset
+flask cli mysql_make_aarecords_codes_tables_without_id_for_check_dumps
+
+echo "Starting all dumps in parallel..."
+start_all=$SECONDS
+
+check-elasticsearch &
+pid_es=$!
+
+check-elasticsearchaux &
+pid_esaux=$!
+
+check-mariadb &
+pid_maria=$!
+
+wait $pid_es
+echo "elasticsearch: done ($((SECONDS - start_all))s)"
+
+wait $pid_esaux
+echo "elasticsearchaux: done ($((SECONDS - start_all))s)"
+
+wait $pid_maria
+echo "mariadb: done ($((SECONDS - start_all))s)"
+
+echo "all: done (total $((SECONDS - start_all))s)"
+
+# shellcheck disable=SC2016
+echo '`git diff` will now show you any changes made to the data dumps.'

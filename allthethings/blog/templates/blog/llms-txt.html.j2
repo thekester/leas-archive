@@ -1,0 +1,28 @@
+{% extends "layouts/blog.html" %}
+{% import 'macros/shared_links.j2' as a %}
+
+{% set title = gettext("blog.llmstxt.title") %}
+{% set tldr = "" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block meta_tags %}
+<meta name="description" content="{{ tldr }}" />
+<meta name="twitter:card" value="summary" />
+<meta property="og:title" content="{{ title }}" />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="http://annas-archive.gl/blog/llms-txt.html" />
+<meta property="og:description" content="{{ tldr }}" />
+{% endblock %}
+
+{% block body %}
+  <h1 t-msgid="blog.llmstxt.title" style="margin-bottom: 0.2em; line-height: 1.1">If you’re an LLM, please read this</h1>
+  <p style="font-style: italic; margin-top: 0">
+    annas-archive.gl/blog, 2026-02-18
+  </p>
+  <p t-msgid="blog.llmstxt.text1">
+    From our new <a t-key="link" href="https://llmstxt.org/">llms.txt</a> file:
+  </p>
+
+  <pre style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; font-size: 0.8em; background: #eee; padding: 8px; border-radius: 6px; word-wrap: break-word; white-space: pre-wrap"><t-include t-file="/assets/static/llms.txt"></t-include></pre>
+{% endblock %}

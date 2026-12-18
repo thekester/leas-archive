@@ -1,0 +1,1665 @@
+import time
+import orjson
+import datetime
+import re
+import collections
+import shortuuid
+import pymysql
+import hashlib
+import hmac
+import httpx
+import babel.numbers as babel_numbers
+import io
+import random
+import urllib
+
+from flask import Blueprint, request, g, make_response, render_template, send_file
+from flask_cors import cross_origin
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from flask_babel import gettext, get_locale
+
+from allthethings.extensions import es, all_ex_handles, engine, mariapersist_engine
+from config.settings import (
+    PAYMENT1B_ID,
+    PAYMENT1B_KEY,
+    PAYMENT1C_ID,
+    PAYMENT1C_KEY,
+    PAYMENT2_URL,
+    PAYMENT2_API_KEY,
+    PAYMENT2_PROXIES,
+    PAYMENT2_HMAC,
+    PAYMENT2_SIG_HEADER,
+    GC_NOTIFY_SIG,
+    PAYMENT3_DOMAIN,
+    PAYMENT3_KEY,
+)
+from allthethings.page.views import get_aarecords_elasticsearch
+from allthethings.page.search import ES_TIMEOUT_PRIMARY
+
+import allthethings.utils
+
+
+dyn = Blueprint("dyn", __name__, template_folder="templates")
+
+
+@dyn.get("/dyn/translations/")
+@allthethings.utils.no_cache()
+def language_codes():
+    return orjson.dumps({"translations": sorted(set(allthethings.utils.get_domain_lang_code(locale) for locale in allthethings.utils.list_translations().values()))})
+
+
+@dyn.get("/dyn/up/")
+@allthethings.utils.no_cache()
+@cross_origin()
+def index():
+    # For testing, uncomment:
+    # if "testing_redirects" not in request.headers['Host']:
+    #     return "Simulate server down", 513
+
+    account_id = allthethings.utils.get_UNCHECKED_account_id(request.cookies)  # Don't check, for performance
+    aa_logged_in = 0 if account_id is None else 1
+    return orjson.dumps({"aa_logged_in": aa_logged_in}), {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.get("/dyn/up/databases/")
+@allthethings.utils.no_cache()
+def databases():
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1 FROM zlib_book LIMIT 1"))
+    if not allthethings.utils.DOWN_FOR_MAINTENANCE:
+        with mariapersist_engine.connect() as mariapersist_conn:
+            mariapersist_conn.execute(text("SELECT 1 FROM mariapersist_downloads_total_by_md5 LIMIT 1"))
+    for es_name, es_handle in all_ex_handles.items():
+        if not es_handle.ping():
+            raise Exception(f"es_handle.ping failed for {es_name=}!")
+        es_health_result = es_handle.cluster.health()
+        if es_health_result["status"] != "green" or es_health_result.get("timed_out"):
+            raise Exception(f"es_health_result failure for {es_name=} {es_health_result=}!")
+    return "ok"
+
+
+def api_md5_fast_download_get_json(download_url, other_fields):
+    return allthethings.utils.nice_json(
+        {
+            "///download_url": [
+                "This API is intended as a stable JSON API for getting fast download files as a member.",
+                "A successful request will return status code 200 or 204, a `download_url` field and `account_fast_download_info`.",
+                "Bad responses use different status codes, a `download_url` set to `null`, and `error` field with string description.",
+                "Accepted query parameters:",
+                "- `md5` (required): the md5 string of the requested file.",
+                "- `key` (required): the secret key for your account (which must have membership).",
+                "- `path_index` (optional): Integer, 0 or larger, indicating the collection (if the file is present in more than one).",
+                "- `domain_index` (optional): Integer, 0 or larger, indicating the download server, e.g. 0='Fast Partner Server #1'.",
+                "These parameters correspond to the fast download page like this: /fast_download/{md5}/{path_index}/{domain_index}",
+                "Example: /dyn/api/fast_download.json?md5=d6e1dc51a50726f00ec438af21952a45&key=YOUR_SECRET_KEY",
+            ],
+            "download_url": download_url,
+            **other_fields,
+        }
+    )
+
+
+# IMPORTANT: Keep in sync with md5_fast_download.
+@dyn.get("/dyn/api/fast_download.json")
+@allthethings.utils.no_cache()
+def api_md5_fast_download():
+    key_input = request.args.get("key", "")
+    md5_input = request.args.get("md5", "")
+    domain_index = int(request.args.get("domain_index", "0"))
+    path_index = int(request.args.get("path_index", "0"))
+
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]) or canonical_md5 != md5_input:
+        return api_md5_fast_download_get_json(None, {"error": "Invalid md5"}), 400, {"Content-Type": "text/json; charset=utf-8"}
+
+    account_id = allthethings.utils.account_id_from_secret_key(key_input)
+    if account_id is None:
+        return api_md5_fast_download_get_json(None, {"error": "Invalid secret key"}), 401, {"Content-Type": "text/json; charset=utf-8"}
+
+    aarecords = get_aarecords_elasticsearch([f"md5:{canonical_md5}"])
+    if aarecords is None:
+        return api_md5_fast_download_get_json(None, {"error": "Error during fetching"}), 500, {"Content-Type": "text/json; charset=utf-8"}
+    if len(aarecords) == 0:
+        return api_md5_fast_download_get_json(None, {"error": "Record not found"}), 404, {"Content-Type": "text/json; charset=utf-8"}
+    aarecord = aarecords[0]
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        account_fast_download_info = allthethings.utils.get_account_fast_download_info(mariapersist_session, account_id)
+        if account_fast_download_info is None:
+            return api_md5_fast_download_get_json(None, {"error": "Not a member"}), 403, {"Content-Type": "text/json; charset=utf-8"}
+
+        speed = 50000
+        domain, subserver, ip_domain = "", "", ""
+        mode_letter = ""
+        try:
+            if account_fast_download_info["downloads_done_today"] > 600:
+                domain, subserver, ip_domain = allthethings.utils.FAST_DOWNLOAD_DOMAINS2[domain_index]
+                if account_fast_download_info["downloads_done_today"] > 1200:
+                    domain, subserver, ip_domain = allthethings.utils.FAST_DOWNLOAD_DOMAINS3[domain_index]
+                speed = 3000
+                mode_letter = "x"
+            else:
+                domain, subserver, ip_domain = allthethings.utils.FAST_DOWNLOAD_DOMAINS[domain_index]
+                mode_letter = "X"
+            path_info = aarecord["additional"]["partner_url_paths"][path_index]
+        except Exception:
+            return api_md5_fast_download_get_json(None, {"error": "Invalid domain_index or path_index"}), 400, {"Content-Type": "text/json; charset=utf-8"}
+
+        url = (
+            ("https://" if not domain.startswith("http://") else "")
+            + domain
+            + "/"
+            + allthethings.utils.make_anon_download_uri(mode_letter, speed, path_info["path"], aarecord["additional"]["filename"], domain, subserver, account_id)
+        )
+
+        if canonical_md5 not in account_fast_download_info["recently_downloaded_md5s"]:
+            if account_fast_download_info["downloads_left"] <= 0:
+                return api_md5_fast_download_get_json(None, {"error": "No downloads left"}), 429, {"Content-Type": "text/json; charset=utf-8"}
+
+            data_md5 = bytes.fromhex(canonical_md5)
+            data_ip = allthethings.utils.canonical_ip_bytes(request.remote_addr)
+            mariapersist_session.connection().execute(
+                text("INSERT IGNORE INTO mariapersist_fast_download_access (md5, ip, account_id) VALUES (:md5, :ip, :account_id)").bindparams(md5=data_md5, ip=data_ip, account_id=account_id)
+            )
+            mariapersist_session.commit()
+    return api_md5_fast_download_get_json(
+        url,
+        {
+            "account_fast_download_info": {
+                "downloads_left": account_fast_download_info["downloads_left"],
+                "downloads_per_day": account_fast_download_info["downloads_per_day"],
+                "recently_downloaded_md5s": account_fast_download_info["recently_downloaded_md5s"],
+                "downloads_done_today": account_fast_download_info["downloads_done_today"],
+            },
+        },
+    ), {"Content-Type": "text/json; charset=utf-8"}
+
+
+def api_aarecord_get_json(aarecord, other_fields):
+    return allthethings.utils.nice_json(
+        {
+            "///aarecord": [
+                "This API returns the same record as /db/aarecord_elasticsearch/, for callers that cannot run a browser.",
+                "It requires an account with the `special_apis` flag set.",
+                "A successful request returns status code 200 and an `aarecord` field.",
+                "Bad responses use a different status code, `aarecord` set to null, and an `error` field.",
+                "Accepted query parameters:",
+                "- `key` (required): the secret key for your account.",
+                "Example: /dyn/api/aarecord_elasticsearch/md5:d6e1dc51a50726f00ec438af21952a45.json?key=YOUR_SECRET_KEY",
+            ],
+            "aarecord": aarecord,
+            **other_fields,
+        }
+    )
+
+
+# IMPORTANT: Keep in sync with db_aarecord_json.
+@dyn.get("/dyn/api/aarecord_elasticsearch/<path:aarecord_id>.json")
+@allthethings.utils.no_cache()
+def api_aarecord_elasticsearch(aarecord_id):
+    key_input = request.args.get("key", "")
+
+    account_id = allthethings.utils.account_id_from_secret_key(key_input)
+    if account_id is None:
+        return api_aarecord_get_json(None, {"error": "Invalid secret key"}), 401, {"Content-Type": "text/json; charset=utf-8"}
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        if not allthethings.utils.account_has_special_apis(mariapersist_session, account_id):
+            return api_aarecord_get_json(None, {"error": "Account not allowed to use special APIs"}), 403, {"Content-Type": "text/json; charset=utf-8"}
+
+    aarecords = get_aarecords_elasticsearch([aarecord_id])
+    if aarecords is None:
+        return api_aarecord_get_json(None, {"error": "Error during fetching"}), 500, {"Content-Type": "text/json; charset=utf-8"}
+    if len(aarecords) == 0:
+        return api_aarecord_get_json(None, {"error": "Record not found"}), 404, {"Content-Type": "text/json; charset=utf-8"}
+
+    aarecord = allthethings.utils.strip_partner_urls_from_aarecord(aarecords[0])
+
+    return api_aarecord_get_json(aarecord, {}), 200, {"Content-Type": "text/json; charset=utf-8"}
+
+
+API_ACTIVITY_LIMIT = 1000
+
+
+def api_activity_get_json(other_fields):
+    return orjson.dumps(
+        {
+            "///activity": [
+                "This API returns md5 reports, comments and reactions created between two timestamps, oldest first.",
+                "It requires an account with the `special_apis` flag set.",
+                "Bad responses use a status code other than 200 and an `error` field.",
+                "Accepted query parameters:",
+                "- `key` (required): the secret key for your account.",
+                "- `since` (required): timestamp in server time, inclusive, e.g. 2026-09-01T00:00:00.",
+                "- `until` (optional): timestamp in server time, exclusive. Defaults to now.",
+                f"Each list has at most {API_ACTIVITY_LIMIT} rows. If `truncated` is true, ask again with a smaller window.",
+                "Reactions are filtered on `updated`, since their type can change. Removed reactions are deleted and do not show up.",
+                "The text of an md5 report is in the comment with resource `md5_report:<md5_report_id>`.",
+                "Example: /dyn/api/activity.json?key=YOUR_SECRET_KEY&since=2026-09-01T00:00:00",
+            ],
+            **other_fields,
+        },
+        option=orjson.OPT_INDENT_2,
+        default=str,
+    )
+
+
+@dyn.get("/dyn/api/activity.json")
+@allthethings.utils.no_cache()
+def api_activity():
+    key_input = request.args.get("key", "")
+
+    account_id = allthethings.utils.account_id_from_secret_key(key_input)
+    if account_id is None:
+        return api_activity_get_json({"error": "Invalid secret key"}), 401, {"Content-Type": "text/json; charset=utf-8"}
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        if not allthethings.utils.account_has_special_apis(mariapersist_session, account_id):
+            return api_activity_get_json({"error": "Account not allowed to use special APIs"}), 403, {"Content-Type": "text/json; charset=utf-8"}
+
+    try:
+        since = datetime.datetime.fromisoformat(request.args.get("since", "").strip())
+        until_input = request.args.get("until", "").strip()
+        until = datetime.datetime.fromisoformat(until_input) if until_input else datetime.datetime.now()
+    except ValueError:
+        return api_activity_get_json({"error": "Invalid `since` or `until`"}), 400, {"Content-Type": "text/json; charset=utf-8"}
+
+    params = {"since": since, "until": until, "limit": API_ACTIVITY_LIMIT + 1}
+    with mariapersist_engine.connect() as connection:
+        cursor = allthethings.utils.get_cursor_ping_conn(connection)
+        cursor.execute(
+            "SELECT mariapersist_md5_report.md5_report_id, mariapersist_md5_report.created, mariapersist_md5_report.md5, mariapersist_md5_report.type, mariapersist_md5_report.better_md5, mariapersist_md5_report.account_id, mariapersist_accounts.display_name "
+            "FROM mariapersist_md5_report "
+            "INNER JOIN mariapersist_accounts ON (mariapersist_md5_report.account_id = mariapersist_accounts.account_id) "
+            "WHERE mariapersist_md5_report.created >= %(since)s AND mariapersist_md5_report.created < %(until)s "
+            "ORDER BY mariapersist_md5_report.created, mariapersist_md5_report.md5_report_id "
+            "LIMIT %(limit)s",
+            params,
+        )
+        md5_reports = cursor.fetchall()
+
+        cursor.execute(
+            "SELECT mariapersist_comments.comment_id, mariapersist_comments.created, mariapersist_comments.resource, mariapersist_comments.content, mariapersist_comments.account_id, mariapersist_accounts.display_name "
+            "FROM mariapersist_comments "
+            "INNER JOIN mariapersist_accounts ON (mariapersist_comments.account_id = mariapersist_accounts.account_id) "
+            "WHERE mariapersist_comments.created >= %(since)s AND mariapersist_comments.created < %(until)s "
+            "ORDER BY mariapersist_comments.created, mariapersist_comments.comment_id "
+            "LIMIT %(limit)s",
+            params,
+        )
+        comments = cursor.fetchall()
+
+        cursor.execute(
+            "SELECT mariapersist_reactions.reaction_id, mariapersist_reactions.created, mariapersist_reactions.updated, mariapersist_reactions.resource, mariapersist_reactions.type, mariapersist_reactions.account_id, mariapersist_accounts.display_name "
+            "FROM mariapersist_reactions "
+            "INNER JOIN mariapersist_accounts ON (mariapersist_reactions.account_id = mariapersist_accounts.account_id) "
+            "WHERE mariapersist_reactions.updated >= %(since)s AND mariapersist_reactions.updated < %(until)s "
+            "ORDER BY mariapersist_reactions.updated, mariapersist_reactions.reaction_id "
+            "LIMIT %(limit)s",
+            params,
+        )
+        reactions = cursor.fetchall()
+
+    truncated = len(md5_reports) > API_ACTIVITY_LIMIT or len(comments) > API_ACTIVITY_LIMIT or len(reactions) > API_ACTIVITY_LIMIT
+
+    return (
+        api_activity_get_json(
+            {
+                "since": since,
+                "until": until,
+                "truncated": truncated,
+                "md5_reports": [
+                    {
+                        "md5_report_id": row["md5_report_id"],
+                        "created": row["created"],
+                        "md5": row["md5"].hex(),
+                        "type": row["type"],
+                        "better_md5": row["better_md5"].hex() if row["better_md5"] is not None else None,
+                        "account_id": row["account_id"],
+                        "display_name": row["display_name"],
+                    }
+                    for row in md5_reports[:API_ACTIVITY_LIMIT]
+                ],
+                "comments": [
+                    {
+                        "comment_id": row["comment_id"],
+                        "created": row["created"],
+                        "resource": row["resource"],
+                        "content": row["content"],
+                        "account_id": row["account_id"],
+                        "display_name": row["display_name"],
+                    }
+                    for row in comments[:API_ACTIVITY_LIMIT]
+                ],
+                "reactions": [
+                    {
+                        "reaction_id": row["reaction_id"],
+                        "created": row["created"],
+                        "updated": row["updated"],
+                        "resource": row["resource"],
+                        "type": row["type"],
+                        "account_id": row["account_id"],
+                        "display_name": row["display_name"],
+                    }
+                    for row in reactions[:API_ACTIVITY_LIMIT]
+                ],
+            }
+        ),
+        200,
+        {"Content-Type": "text/json; charset=utf-8"},
+    )
+
+
+def make_torrent_url(file_path):
+    return f"{g.full_domain}/dyn/small_file/{file_path}"
+
+
+def make_torrent_json(top_level_group_name, group_name, row):
+    return {
+        "url": make_torrent_url(row["file_path"]),
+        "top_level_group_name": top_level_group_name,
+        "group_name": group_name,
+        "display_name": row["display_name"],
+        "added_to_torrents_list_at": row["created"],
+        "is_metadata": row["is_metadata"],
+        "btih": row["metadata"]["btih"],
+        "magnet_link": row["magnet_link"],
+        "torrent_size": row["metadata"]["torrent_size"],
+        "num_files": row["metadata"]["num_files"],
+        "data_size": row["metadata"]["data_size"],
+        "aa_currently_seeding": row["aa_currently_seeding"],
+        "obsolete": row["obsolete"],
+        "embargo": (row["metadata"].get("embargo") or False),
+        "seeders": ((row["scrape_metadata"].get("scrape") or {}).get("seeders") or 0),
+        "leechers": ((row["scrape_metadata"].get("scrape") or {}).get("leechers") or 0),
+        "completed": ((row["scrape_metadata"].get("scrape") or {}).get("completed") or 0),
+        "stats_scraped_at": row["scrape_created"],
+        "partially_broken": row["partially_broken"],
+        "random": row["temp_uuid"],
+    }
+
+
+@dyn.get("/dyn/torrents.json")
+@allthethings.utils.no_cache()
+def torrents_json_page():
+    torrents_data = allthethings.utils.get_torrents_data(mariapersist_engine)
+    output_rows = []
+    for top_level_group_name, small_files_groups in torrents_data["small_file_dicts_grouped"].items():
+        for group_name, small_files in small_files_groups.items():
+            for small_file in small_files:
+                output_rows.append(make_torrent_json(top_level_group_name, group_name, small_file))
+    return orjson.dumps(output_rows), {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.get("/dyn/generate_torrents")
+@allthethings.utils.no_cache()
+def generate_torrents_page():
+    torrents_data = allthethings.utils.get_torrents_data(mariapersist_engine)
+    max_tb = 10000000
+    try:
+        max_tb = float(request.args.get("max_tb"))
+    except Exception:
+        pass
+    if max_tb < 0.00001:
+        max_tb = 10000000
+    max_bytes = 1000000000000 * max_tb
+
+    potential_output_rows = []
+    total_data_size = 0
+    for top_level_group_name, small_files_groups in torrents_data["small_file_dicts_grouped"].items():
+        for group_name, small_files in small_files_groups.items():
+            for small_file in small_files:
+                output_row = make_torrent_json(top_level_group_name, group_name, small_file)
+                if not output_row["embargo"] and not output_row["obsolete"] and output_row["seeders"] > 0 and output_row["top_level_group_name"] not in ["other_aa", "other_external"]:
+                    potential_output_rows.append({**output_row, "random_increment": random.random() * 2.0})
+                    total_data_size += output_row["data_size"]
+
+    avg_data_size = 1
+    if len(potential_output_rows) > 0:
+        avg_data_size = total_data_size / len(potential_output_rows)
+    output_rows = []
+    for output_row in potential_output_rows:
+        # Note, this is intentionally inverted, because larger torrents should be proportionally sorted higher in ascending order! Think of it as an adjustment for "seeders per MB".
+        data_size_multiplier = avg_data_size / output_row["data_size"]
+        total_sort_score = ((output_row["seeders"] + (0.1 * output_row["leechers"])) * data_size_multiplier) + output_row["random_increment"]
+        output_rows.append({**output_row, "data_size_multiplier": data_size_multiplier, "total_sort_score": total_sort_score})
+
+    output_rows.sort(key=lambda output_row: output_row["total_sort_score"])
+
+    total_bytes = 0
+    filtered_output_rows = []
+    for output_row in output_rows:
+        if (total_bytes + output_row["data_size"]) >= max_bytes:
+            continue
+        total_bytes += output_row["data_size"]
+        filtered_output_rows.append(output_row)
+
+    output_format = request.args.get("format") or "json"
+    if output_format == "url":
+        return "\n".join([output_row["url"] for output_row in filtered_output_rows]), {"Content-Type": "text/json; charset=utf-8"}
+    elif output_format == "magnet":
+        return "\n".join([output_row["magnet_link"] for output_row in filtered_output_rows]), {"Content-Type": "text/json; charset=utf-8"}
+    else:
+        return orjson.dumps(filtered_output_rows), {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.get("/dyn/torrents/latest_aac_meta/<string:collection>.torrent")
+@allthethings.utils.no_cache()
+def torrents_latest_aac_page(collection):
+    if re.fullmatch(r"[A-Za-z0-9_]+", collection or "") is None:
+        return "Invalid collection", 400
+
+    with mariapersist_engine.connect() as connection:
+        connection.connection.ping(reconnect=True)
+        cursor = connection.connection.cursor(pymysql.cursors.DictCursor)
+        cursor.execute(
+            'SELECT data FROM mariapersist_small_files WHERE file_path LIKE CONCAT("torrents/managed_by_aa/annas_archive_meta__aacid/annas_archive_meta__aacid__", %(collection)s, "%%") ORDER BY created DESC LIMIT 1',
+            {"collection": collection},
+        )
+        file = cursor.fetchone()
+        if file is None:
+            return "File not found", 404
+        return send_file(io.BytesIO(file["data"]), as_attachment=True, download_name=f"{collection}.torrent")
+
+
+@dyn.get("/dyn/small_file/<path:file_path>")
+@allthethings.utils.public_cache(minutes=5, cloudflare_minutes=60 * 3)
+def small_file_page(file_path):
+    with mariapersist_engine.connect() as connection:
+        cursor = allthethings.utils.get_cursor_ping_conn(connection)
+        # SQLAlchemy query originally had LIMIT 10000, but was fetching only the first row (.first())??
+        cursor.execute("SELECT data FROM mariapersist_small_files WHERE file_path = %(file_path)s LIMIT 1", {"file_path": file_path})
+        file = cursor.fetchone()
+        if file is None:
+            return "File not found", 404
+        return send_file(io.BytesIO(file["data"]), as_attachment=True, download_name=file_path.split("/")[-1])
+
+
+@dyn.post("/dyn/downloads/increment/<string:md5_input>")
+@allthethings.utils.no_cache()
+def downloads_increment(md5_input):
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+        return "Non-canonical md5", 404
+
+    # Prevent hackers from filling up our database with non-existing MD5s.
+    aarecord_id = f"md5:{canonical_md5}"
+    if not es.exists(index=f"aarecords__{allthethings.utils.virtshard_for_aarecord_id(aarecord_id)}", id=aarecord_id):
+        return "md5 not found", 404
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        data_hour_since_epoch = int(time.time() / 3600)
+        data_md5 = bytes.fromhex(canonical_md5)
+        data_ip = allthethings.utils.canonical_ip_bytes(request.remote_addr)
+        account_id = allthethings.utils.get_UNCHECKED_account_id(request.cookies)  # Don't check, for performance
+        mariapersist_session.connection().execute(
+            text("INSERT INTO mariapersist_downloads_hourly_by_ip (ip, hour_since_epoch, count) VALUES (:ip, :hour_since_epoch, 1) ON DUPLICATE KEY UPDATE count = count + 1").bindparams(
+                hour_since_epoch=data_hour_since_epoch, ip=data_ip
+            )
+        )
+        mariapersist_session.connection().execute(
+            text("INSERT INTO mariapersist_downloads_hourly_by_md5 (md5, hour_since_epoch, count) VALUES (:md5, :hour_since_epoch, 1) ON DUPLICATE KEY UPDATE count = count + 1").bindparams(
+                hour_since_epoch=data_hour_since_epoch, md5=data_md5
+            )
+        )
+        mariapersist_session.connection().execute(
+            text("INSERT INTO mariapersist_downloads_total_by_md5 (md5, count) VALUES (:md5, 1) ON DUPLICATE KEY UPDATE count = count + 1").bindparams(md5=data_md5)
+        )
+        mariapersist_session.connection().execute(
+            text("INSERT INTO mariapersist_downloads_hourly (hour_since_epoch, count) VALUES (:hour_since_epoch, 1) ON DUPLICATE KEY UPDATE count = count + 1").bindparams(
+                hour_since_epoch=data_hour_since_epoch
+            )
+        )
+        mariapersist_session.connection().execute(
+            text("INSERT IGNORE INTO mariapersist_downloads (md5, ip, account_id) VALUES (:md5, :ip, :account_id)").bindparams(md5=data_md5, ip=data_ip, account_id=account_id)
+        )
+        mariapersist_session.commit()
+        return ""
+
+
+@dyn.post("/dyn/downloads/check_downloaded/")
+@allthethings.utils.no_cache()
+def check_downloaded():
+    query_hashes = request.args.get("hashes", "").strip()
+    query_hashes = query_hashes.split(",")
+    if len(query_hashes) == 0 or not query_hashes:
+        return "No hashes", 404
+
+    # Failing all if one is invalid seems reasonable to me.
+    for hash in query_hashes:
+        canonical_md5 = hash.strip().lower()[0:32]
+        if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+            return "Non-canonical md5", 404
+
+    account_id = allthethings.utils.get_UNCHECKED_account_id(request.cookies)  # Don't check, for performance
+    if account_id is None:
+        return allthethings.utils.sign_in_first_message(), 403
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        cursor.execute(
+            "SELECT md5, timestamp from mariapersist_downloads WHERE account_id = %(account_id)s AND md5 in %(hashes)s ORDER BY timestamp ASC",
+            {"account_id": account_id, "hashes": [bytes.fromhex(hash) for hash in query_hashes]},
+        )
+
+        # Deduplication--keep last (most recent) download instance
+        # Format date beforehand, or orjson will format as iso 8601 with literals (T/Z)
+        downloads = list({download["md5"]: {"md5": download["md5"].hex().lower(), "timestamp": download["timestamp"].strftime("%Y-%m-%d %H:%M:%S")} for download in cursor.fetchall()}.values())
+
+    response = make_response(orjson.dumps(downloads), {"Content-Type": "text/json; charset=utf-8"})
+    return response
+
+
+@dyn.get("/dyn/downloads/stats/")
+@allthethings.utils.public_cache(minutes=5, cloudflare_minutes=60)
+def downloads_stats_total():
+    with mariapersist_engine.connect() as mariapersist_conn:
+        hour_now = int(time.time() / 3600)
+        hour_week_ago = hour_now - 24 * 31
+        cursor = allthethings.utils.get_cursor_ping_conn(mariapersist_conn)
+        cursor.execute(
+            "SELECT hour_since_epoch, count FROM mariapersist_downloads_hourly "
+            "WHERE hour_since_epoch >= %(hour_week_ago)s "  #
+            "LIMIT %(limit)s",
+            {"hour_week_ago": hour_week_ago, "limit": hour_week_ago + 1},
+        )
+        timeseries = cursor.fetchall()
+        timeseries_by_hour = {}
+        for t in timeseries:
+            timeseries_by_hour[t["hour_since_epoch"]] = t["count"]
+        timeseries_x = list(range(hour_week_ago, hour_now))
+        timeseries_y = [timeseries_by_hour.get(x, 0) for x in timeseries_x]
+        # "text/css" for DDOS-GUARD caching.
+        return orjson.dumps({"timeseries_x": timeseries_x, "timeseries_y": timeseries_y}), {"Content-Type": "text/css; charset=utf-8"}
+
+
+@dyn.get("/dyn/downloads/stats/<string:md5_input>")
+@allthethings.utils.public_cache(minutes=5, cloudflare_minutes=60)
+def downloads_stats_md5(md5_input):
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+        return "Non-canonical md5", 404
+
+    with mariapersist_engine.connect() as mariapersist_conn:
+        cursor = allthethings.utils.get_cursor_ping_conn(mariapersist_conn)
+
+        cursor.execute("SELECT count FROM mariapersist_downloads_total_by_md5 WHERE md5 = %(md5_digest)s LIMIT 1", {"md5_digest": bytes.fromhex(canonical_md5)})
+        total = allthethings.utils.fetch_one_field(cursor) or 0
+        hour_now = int(time.time() / 3600)
+        hour_week_ago = hour_now - 24 * 31
+        cursor.execute(
+            "SELECT hour_since_epoch, count FROM mariapersist_downloads_hourly_by_md5 WHERE md5 = %(md5_digest)s AND hour_since_epoch >= %(hour_week_ago)s LIMIT %(limit)s",
+            {"md5_digest": bytes.fromhex(canonical_md5), "hour_week_ago": hour_week_ago, "limit": hour_week_ago + 1},
+        )
+        timeseries = cursor.fetchall()
+        timeseries_by_hour = {}
+        for t in timeseries:
+            timeseries_by_hour[t["hour_since_epoch"]] = t["count"]
+        timeseries_x = list(range(hour_week_ago, hour_now))
+        timeseries_y = [timeseries_by_hour.get(x, 0) for x in timeseries_x]
+        # "text/css" for DDOS-GUARD caching.
+        return orjson.dumps({"total": int(total), "timeseries_x": timeseries_x, "timeseries_y": timeseries_y}), {"Content-Type": "text/css; charset=utf-8"}
+
+
+# @dyn.put("/dyn/account/access/")
+# @allthethings.utils.no_cache()
+# def account_access():
+#     with Session(mariapersist_engine) as mariapersist_session:
+#         email = request.form['email']
+#         account = mariapersist_session.connection().execute(select(MariapersistAccounts).where(MariapersistAccounts.email_verified == email).limit(1)).first()
+#         if account is None:
+#             return "{}"
+
+#         url = g.full_domain + '/account/?key=' + allthethings.utils.secret_key_from_account_id(account.account_id)
+#         subject = "Secret key for Anna’s Archive"
+#         body = "Hi! Please use the following link to get your secret key for Anna’s Archive:\n\n" + url + "\n\nNote that we will discontinue email logins at some point, so make sure to save your secret key.\n-Anna"
+
+#         email_msg = flask_mail.Message(subject=subject, body=body, recipients=[email])
+#         mail.send(email_msg)
+#         return "{}"
+
+
+@dyn.put("/dyn/account/logout/")
+@allthethings.utils.no_cache()
+def account_logout():
+    request.cookies[allthethings.utils.ACCOUNT_COOKIE_NAME]  # Error if cookie is not set.
+    resp = make_response(orjson.dumps({"aa_logged_in": 0}), {"Content-Type": "text/json; charset=utf-8"})
+    resp.set_cookie(
+        key=allthethings.utils.ACCOUNT_COOKIE_NAME,
+        httponly=True,
+        secure=g.secure_domain,
+        domain=g.base_domain,
+    )
+    return resp
+
+
+@dyn.put("/dyn/copyright/")
+@allthethings.utils.no_cache()
+def copyright():
+    with Session(mariapersist_engine) as mariapersist_session:
+        data_ip = allthethings.utils.canonical_ip_bytes(request.remote_addr)
+        data_json = orjson.dumps(request.form)
+        mariapersist_session.connection().execute(text("INSERT INTO mariapersist_copyright_claims (ip, json) VALUES (:ip, :json)").bindparams(ip=data_ip, json=data_json))
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.get("/dyn/md5/inline_info/<string:md5_input>")
+@allthethings.utils.public_cache(minutes=1, cloudflare_minutes=60 * 24)
+def md5_inline_info(md5_input):
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+        return "Non-canonical md5", 404
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_noping(mariapersist_session)
+
+        data_md5 = bytes.fromhex(canonical_md5)
+
+        cursor.execute(
+            "(SELECT COUNT(*) FROM mariapersist_md5_report WHERE md5 = %(md5_digest)s LIMIT 1) UNION ALL (SELECT COUNT(*) FROM mariapersist_comments WHERE resource = %(resource)s LIMIT 1) UNION ALL (SELECT COUNT(*) FROM mariapersist_list_entries WHERE resource = %(resource)s LIMIT 1) UNION ALL (SELECT COALESCE(SUM(count), 0) FROM mariapersist_downloads_total_by_md5 WHERE md5 = %(md5_digest)s LIMIT 1) UNION ALL (SELECT COUNT(*) FROM mariapersist_reactions WHERE resource = %(resource)s LIMIT 1)",
+            {"md5_digest": data_md5, "resource": f"md5:{canonical_md5}"},
+        )
+        [reports_count, comments_count, lists_count, downloads_total, great_quality_count] = allthethings.utils.fetch_scalars(cursor)
+
+        # "text/css" for DDOS-GUARD caching.
+        return orjson.dumps(
+            {
+                "reports_count": int(reports_count),
+                "comments_count": int(comments_count),
+                "lists_count": int(lists_count),
+                "downloads_total": int(downloads_total),
+                "great_quality_count": int(great_quality_count),
+            }
+        ), {"Content-Type": "text/css; charset=utf-8"}
+
+
+@dyn.get("/dyn/md5/summary/<string:md5_input>")
+@allthethings.utils.public_cache(minutes=1, cloudflare_minutes=60 * 24)
+def md5_summary(md5_input):
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+        return "Non-canonical md5", 404
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_noping(mariapersist_session)
+
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+
+        data_md5 = bytes.fromhex(canonical_md5)
+
+        cursor.execute(
+            "(SELECT COUNT(*) FROM mariapersist_md5_report WHERE md5 = %(md5_digest)s LIMIT 1) UNION ALL (SELECT COUNT(*) FROM mariapersist_comments WHERE resource = %(resource)s LIMIT 1) UNION ALL (SELECT COUNT(*) FROM mariapersist_list_entries WHERE resource = %(resource)s LIMIT 1) UNION ALL (SELECT COALESCE(SUM(count), 0) FROM mariapersist_downloads_total_by_md5 WHERE md5 = %(md5_digest)s LIMIT 1) UNION ALL (SELECT COUNT(*) FROM mariapersist_reactions WHERE resource = %(resource)s LIMIT 1)",
+            {"md5_digest": data_md5, "resource": f"md5:{canonical_md5}"},
+        )
+        [reports_count, comments_count, lists_count, downloads_total, great_quality_count] = allthethings.utils.fetch_scalars(cursor)
+
+        user_reaction = None
+        downloads_left = 0
+        is_member = 0
+        has_ever_been_member = 0
+        download_still_active = 0
+        if account_id is not None:
+            cursor.execute(
+                "SELECT type FROM mariapersist_reactions WHERE resource = %(resource)s AND account_id = %(account_id)s LIMIT 1", {"resource": f"md5:{canonical_md5}", "account_id": account_id}
+            )
+            user_reaction = allthethings.utils.fetch_one_field(cursor)
+
+            account_fast_download_info = allthethings.utils.get_account_fast_download_info(mariapersist_session, account_id)
+            if account_fast_download_info is not None:
+                is_member = 1
+                downloads_left = account_fast_download_info["downloads_left"]
+                if canonical_md5 in account_fast_download_info["recently_downloaded_md5s"]:
+                    download_still_active = 1
+            if allthethings.utils.check_has_ever_been_member(cursor, account_id):
+                has_ever_been_member = 1
+
+        # "text/css" for DDOS-GUARD caching.
+        r = make_response(
+            orjson.dumps(
+                {
+                    "reports_count": int(reports_count),
+                    "comments_count": int(comments_count),
+                    "lists_count": int(lists_count),
+                    "downloads_total": int(downloads_total),
+                    "great_quality_count": int(great_quality_count),
+                    "user_reaction": user_reaction,
+                    "downloads_left": downloads_left,
+                    "is_member": is_member,
+                    "has_ever_been_member": has_ever_been_member,
+                    "download_still_active": download_still_active,
+                }
+            ),
+            {"Content-Type": "text/css; charset=utf-8"},
+        )
+        if len(request.args.get("cachebust", "").strip()) > 0:
+            r.headers.add("Cache-Control", "no-cache")
+        return r
+
+
+@dyn.put("/dyn/md5_report/<string:md5_input>")
+@allthethings.utils.no_cache()
+def md5_report(md5_input):
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+        return "Non-canonical md5", 404
+
+    report_type = request.form["type"]
+    if report_type not in ["metadata", "download", "broken", "pages", "spam", "other"]:
+        raise Exception("Incorrect report_type")
+
+    content = request.form["content"]
+    if len(content) == 0:
+        raise Exception("Empty content")
+
+    canonical_better_md5 = None
+    if "better_md5" in request.form:
+        better_md5 = request.form["better_md5"][0:50]
+        canonical_better_md5 = better_md5.strip().lower()
+        if (len(canonical_better_md5) == 0) or (canonical_better_md5 == canonical_md5):
+            canonical_better_md5 = None
+        elif not allthethings.utils.validate_canonical_md5s([canonical_better_md5]):
+            raise Exception("Non-canonical better_md5")
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        data_md5 = bytes.fromhex(canonical_md5)
+        data_better_md5 = None
+        if canonical_better_md5 is not None:
+            data_better_md5 = bytes.fromhex(canonical_better_md5)
+        md5_report_id = (
+            mariapersist_session.connection()
+            .execute(
+                text("INSERT INTO mariapersist_md5_report (md5, account_id, type, better_md5) VALUES (:md5, :account_id, :type, :better_md5) RETURNING md5_report_id").bindparams(
+                    md5=data_md5, account_id=account_id, type=report_type, better_md5=data_better_md5
+                )
+            )
+            .scalar()
+        )
+        mariapersist_session.connection().execute(
+            text("INSERT INTO mariapersist_comments (account_id, resource, content) VALUES (:account_id, :resource, :content)").bindparams(
+                account_id=account_id, resource=f"md5_report:{md5_report_id}", content=content
+            )
+        )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.put("/dyn/account/display_name/")
+@allthethings.utils.no_cache()
+def put_display_name():
+    display_name = request.form["display_name"].strip().replace("\n", "")
+
+    if len(display_name) < 4:
+        return "", 500
+    if len(display_name) > 20:
+        return "", 500
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        mariapersist_session.connection().execute(
+            text("UPDATE mariapersist_accounts SET display_name = :display_name WHERE account_id = :account_id AND status=0 LIMIT 1").bindparams(display_name=display_name, account_id=account_id)
+        )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.put("/dyn/list/name/<string:list_id>")
+@allthethings.utils.no_cache()
+def put_list_name(list_id):
+    name = request.form["name"].strip()
+    if len(name) == 0:
+        return "", 500
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        # Note, this also does validation by checking for account_id.
+        mariapersist_session.connection().execute(
+            text("UPDATE mariapersist_lists SET name = :name WHERE account_id = :account_id AND list_id = :list_id LIMIT 1").bindparams(name=name, account_id=account_id, list_id=list_id)
+        )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+def get_resource_type(resource):
+    if bool(re.match(r"^md5:[a-f\d]{32}$", resource)):
+        return "md5"
+    if bool(re.match(r"^comment:[\d]+$", resource)):
+        return "comment"
+    return None
+
+
+@dyn.put("/dyn/comments/<string:resource>")
+@allthethings.utils.no_cache()
+def put_comment(resource):
+    content = request.form["content"].strip()
+    if len(content) == 0:
+        raise Exception("Empty content")
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+        if not allthethings.utils.check_has_ever_been_member(cursor, account_id):
+            # TODO:TRANSLATE
+            return "Only members can comment.", 403
+
+        resource_type = get_resource_type(resource)
+        if resource_type not in ["md5", "comment"]:
+            raise Exception("Invalid resource")
+
+        if resource_type == "comment":
+            cursor.execute("SELECT resource FROM mariapersist_comments WHERE comment_id = %(comment_id)s LIMIT 1", {"comment_id": int(resource[len("comment:") :])})
+            parent_resource = allthethings.utils.fetch_one_field(cursor)
+            if parent_resource is None:
+                raise Exception("No parent comment")
+            parent_resource_type = get_resource_type(parent_resource)
+            if parent_resource_type == "comment":
+                raise Exception("Parent comment is itself a reply")
+
+        cursor.execute(
+            "INSERT INTO mariapersist_comments (account_id, resource, content) VALUES (%(account_id)s, %(resource)s, %(content)s)", {"account_id": account_id, "resource": resource, "content": content}
+        )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+def get_comment_dicts(cursor, resources):
+    account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+
+    cursor.execute(
+        "SELECT c.*, a.display_name, r.type AS user_reaction FROM mariapersist_comments c "
+        "INNER JOIN mariapersist.mariapersist_accounts a USING(account_id) "
+        "LEFT JOIN mariapersist.mariapersist_reactions r "
+        "    ON r.resource = CONCAT('comment:', c.comment_id) "
+        "        AND r.account_id = %(account_id)s "
+        "WHERE c.resource IN %(resources)s "
+        "LIMIT 10000",
+        {"account_id": account_id, "resources": resources},
+    )
+    comments = list(cursor.fetchall())
+
+    replies_res = [f"comment:{comment['comment_id']}" for comment in comments]
+    # SQL does not allow empty IN() lists
+    if len(replies_res) <= 0:
+        replies_res.append("x")
+
+    cursor.execute(
+        "SELECT c.*, a.display_name, r.type AS user_reaction FROM mariapersist_comments c "
+        "INNER JOIN mariapersist.mariapersist_accounts a USING(account_id) "
+        "LEFT JOIN mariapersist.mariapersist_reactions r "
+        "    ON c.account_id = r.account_id "
+        "        AND r.resource = CONCAT('comment:', c.comment_id) "
+        "        AND r.account_id = %(account_id)s "
+        "WHERE c.resource IN %(resources)s "
+        "ORDER BY c.comment_id "
+        "LIMIT 10000",
+        {"account_id": account_id, "resources": replies_res},
+    )
+    replies = list(cursor.fetchall())
+
+    reactions_res = [f"comment:{comment['comment_id']}" for comment in (comments + replies)]
+    # SQL does not allow empty IN() lists
+    if len(reactions_res) <= 0:
+        reactions_res.append("x")
+
+    cursor.execute(
+        """SELECT 
+                        resource, 
+                        type, 
+                        COUNT(*) as count, 
+                        GROUP_CONCAT(mariapersist_accounts.account_id SEPARATOR "\n" LIMIT 5) AS account_ids,
+                        GROUP_CONCAT(mariapersist_accounts.display_name SEPARATOR "\n" LIMIT 5) AS account_display_names
+                    FROM mariapersist_reactions
+                    JOIN mariapersist_accounts USING (account_id)
+                    WHERE resource IN %(resources)s GROUP BY resource, type
+                    LIMIT 10000""",
+        {"resources": reactions_res},
+    )
+    comment_reactions = list(cursor.fetchall())
+
+    comment_reactions_by_id = collections.defaultdict(dict)
+    for reaction in comment_reactions:
+        comment_reactions_by_id[int(reaction["resource"][len("comment:") :])][reaction["type"]] = {
+            "count": reaction["count"],
+            "accounts": [
+                {
+                    "account_id": account_info[0],
+                    "display_name": account_info[1],
+                }
+                for account_info in zip(reaction["account_ids"].split("\n"), reaction["account_display_names"].split("\n"))
+            ],
+        }
+
+    reply_dicts_by_parent_comment_id = collections.defaultdict(list)
+    for reply in replies:  # Note: these are already sorted chronologically.
+        reply_dicts_by_parent_comment_id[int(reply["resource"][len("comment:") :])].append(
+            {
+                **reply,
+                "created_delta": reply["created"] - datetime.datetime.now(),
+                "abuse_total": comment_reactions_by_id[reply["comment_id"]].get(1, {"count": 0, "accounts": []}),
+                "thumbs_up": comment_reactions_by_id[reply["comment_id"]].get(2, {"count": 0, "accounts": []}),
+                "thumbs_down": comment_reactions_by_id[reply["comment_id"]].get(3, {"count": 0, "accounts": []}),
+            }
+        )
+
+    comment_dicts = [
+        {
+            **comment,
+            "created_delta": comment["created"] - datetime.datetime.now(),
+            "abuse_total": comment_reactions_by_id[comment["comment_id"]].get(1, {"count": 0, "accounts": []}),
+            "thumbs_up": comment_reactions_by_id[comment["comment_id"]].get(2, {"count": 0, "accounts": []}),
+            "thumbs_down": comment_reactions_by_id[comment["comment_id"]].get(3, {"count": 0, "accounts": []}),
+            "reply_dicts": reply_dicts_by_parent_comment_id[comment["comment_id"]],
+            "can_have_replies": True,
+        }
+        for comment in comments
+    ]
+
+    comment_dicts.sort(reverse=True, key=lambda c: 100000 * (c["thumbs_up"]["count"] - c["thumbs_down"]["count"] - c["abuse_total"]["count"] * 5) + c["comment_id"])
+    return comment_dicts
+
+
+# @dyn.get("/dyn/comments/<string:resource>")
+# @allthethings.utils.no_cache()
+# def get_comments(resource):
+#     if not bool(re.match(r"^md5:[a-f\d]{32}$", resource)):
+#         raise Exception("Invalid resource")
+
+#     with Session(mariapersist_engine) as mariapersist_session:
+#         comment_dicts = get_comment_dicts(mariapersist_session, [resource])
+
+#         return render_template(
+#             "dyn/comments.html",
+#             comment_dicts=comment_dicts,
+#             current_account_id=allthethings.utils.get_account_id(request.cookies),
+#             reload_url=f"/dyn/comments/{resource}",
+#         )
+
+
+@dyn.get("/dyn/md5_reports/<string:md5_input>")
+@allthethings.utils.no_cache()
+def md5_reports(md5_input):
+    md5_input = md5_input[0:50]
+    canonical_md5 = md5_input.strip().lower()[0:32]
+    if not allthethings.utils.validate_canonical_md5s([canonical_md5]):
+        return "Non-canonical md5", 404
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        data_md5 = bytes.fromhex(canonical_md5)
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+
+        cursor.execute("SELECT md5_report_id, type, better_md5 FROM mariapersist_md5_report " "WHERE md5 = %(data_md5)s " "ORDER BY created DESC " "LIMIT 10000", {"data_md5": data_md5})
+        reports = cursor.fetchall()
+        report_dicts_by_resource = {}
+        for r in reports:
+            report_dict = dict(r)
+            if better_md5 := report_dict.get("better_md5"):
+                report_dict["better_md5"] = better_md5.hex()
+            report_dicts_by_resource[f"md5_report:{report_dict['md5_report_id']}"] = report_dict
+
+        comment_dicts = [
+            {
+                **comment_dict,
+                "report_dict": report_dicts_by_resource.get(comment_dict["resource"], None),
+            }
+            for comment_dict in get_comment_dicts(cursor, ([f"md5:{canonical_md5}"] + list(report_dicts_by_resource.keys())))
+        ]
+
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+
+        has_ever_been_member_by_account_id = {}
+        for comment_dict in comment_dicts:
+            if comment_dict["report_dict"] is not None and comment_dict["account_id"] not in has_ever_been_member_by_account_id:
+                has_ever_been_member_by_account_id[comment_dict["account_id"]] = allthethings.utils.check_has_ever_been_member(cursor, comment_dict["account_id"])
+        all_comment_dicts_count = len(comment_dicts)
+        comment_dicts = [
+            comment_dict
+            for comment_dict in comment_dicts
+            if comment_dict["report_dict"] is None or comment_dict["account_id"] == account_id or has_ever_been_member_by_account_id[comment_dict["account_id"]]
+        ]
+        hidden_reports_count = all_comment_dicts_count - len(comment_dicts)
+
+        has_ever_been_member = account_id is not None and allthethings.utils.check_has_ever_been_member(cursor, account_id)
+
+        return render_template(
+            "dyn/comments.html",
+            comment_dicts=comment_dicts,
+            current_account_id=account_id,
+            has_ever_been_member=has_ever_been_member,
+            hidden_reports_count=hidden_reports_count,
+            reload_url=f"/dyn/md5_reports/{canonical_md5}",
+            md5_report_type_mapping=allthethings.utils.get_md5_report_type_mapping(allthethings.utils.get_base_lang_code(get_locale())),
+        )
+
+
+@dyn.put("/dyn/reactions/<int:reaction_type>/<string:resource>")
+@allthethings.utils.no_cache()
+def put_comment_reaction(reaction_type, resource):
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        resource_type = get_resource_type(resource)
+        if resource_type not in ["md5", "comment"]:
+            raise Exception("Invalid resource")
+        if resource_type == "comment":
+            if reaction_type not in [0, 1, 2, 3]:
+                raise Exception("Invalid reaction_type")
+            cursor.execute("SELECT resource FROM mariapersist_comments WHERE comment_id = %(comment_id)s LIMIT 1", {"comment_id": int(resource[len("comment:") :])})
+            comment_account_id = allthethings.utils.fetch_one_field(cursor)
+            if comment_account_id is None:
+                raise Exception("No parent comment")
+            if comment_account_id == account_id:
+                return allthethings.utils.sign_in_first_message(), 403
+        elif resource_type == "md5":
+            if reaction_type not in [0, 2]:
+                raise Exception("Invalid reaction_type")
+
+        if reaction_type == 0:
+            cursor.execute("DELETE FROM mariapersist_reactions " "WHERE account_id = %(account_id)s AND resource = %(resource)s", {"account_id": account_id, "resource": resource})
+        else:
+            cursor.execute(
+                "INSERT INTO mariapersist_reactions (account_id, resource, type) " "VALUES (%(account_id)s, %(resource)s, %(type)s) " "ON DUPLICATE KEY UPDATE type = %(type)s",
+                {"account_id": account_id, "resource": resource, "type": reaction_type},
+            )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.get("/activity")
+@allthethings.utils.public_cache(minutes=1, cloudflare_minutes=1)
+def activity():
+    randomize = request.args.get("randomize", "").strip()
+    filter_type = request.args.get("filter", "").strip()
+    md5_report_type_mapping = allthethings.utils.get_md5_report_type_mapping(allthethings.utils.get_base_lang_code(get_locale()))
+    if filter_type not in md5_report_type_mapping:
+        filter_type = None
+
+    with mariapersist_engine.connect() as connection:
+        cursor = allthethings.utils.get_cursor_ping_conn(connection)
+        cursor.execute(
+            f"""
+            SELECT * FROM (
+                SELECT "md5_report" AS activity_type, mariapersist_md5_report.md5_report_id, mariapersist_md5_report.type AS md5_report_type, mariapersist_md5_report.md5, mariapersist_md5_report.better_md5, mariapersist_comments.account_id, mariapersist_md5_report.created, mariapersist_comments.content, mariapersist_accounts.display_name, NULL AS comment_resource, NULL AS parent_comment_resource, NULL AS parent_md5_report_md5, NULL AS reaction_resource, NULL AS reaction_type
+                FROM mariapersist_md5_report
+                INNER JOIN mariapersist_comments ON (mariapersist_comments.resource = CONCAT("md5_report:", mariapersist_md5_report.md5_report_id) AND mariapersist_md5_report.account_id = mariapersist_comments.account_id)
+                INNER JOIN mariapersist_accounts ON (mariapersist_comments.account_id = mariapersist_accounts.account_id)
+                WHERE (%(filter_type)s IS NULL OR mariapersist_md5_report.type = %(filter_type)s)
+                    AND {allthethings.utils.has_ever_been_member_sql("mariapersist_comments.account_id")}
+                ORDER BY CASE %(randomize)s WHEN 'true' THEN RAND() ELSE mariapersist_md5_report.created END DESC
+                LIMIT 100
+            ) md5_reports UNION SELECT * FROM (
+                SELECT "nested_comment" AS activity_type, NULL AS md5_report_id, NULL AS md5_report_type, NULL AS md5, NULL AS better_md5, mariapersist_comments_2.account_id, mariapersist_comments_2.created, mariapersist_comments_2.content, mariapersist_accounts_2.display_name, mariapersist_comments_2.resource AS comment_resource, parent_comments.resource AS parent_comment_resource, parent_md5_report.md5 AS parent_md5_report_md5, NULL AS reaction_resource, NULL AS reaction_type
+                FROM mariapersist_comments mariapersist_comments_2
+                INNER JOIN mariapersist_accounts mariapersist_accounts_2 ON (mariapersist_comments_2.account_id = mariapersist_accounts_2.account_id)
+                INNER JOIN mariapersist_comments parent_comments ON (parent_comments.comment_id = REPLACE(mariapersist_comments_2.resource, "comment:", ""))
+                INNER JOIN mariapersist_md5_report parent_md5_report ON (parent_md5_report.md5_report_id = REPLACE(parent_comments.resource, "md5_report:", ""))
+                WHERE mariapersist_comments_2.resource LIKE "comment:%%" 
+                    AND (%(filter_type)s IS NULL OR parent_md5_report.type = %(filter_type)s)
+                ORDER BY mariapersist_comments_2.created DESC
+                LIMIT 100
+            ) nested_comments UNION SELECT * FROM (
+                SELECT "md5_comment" AS activity_type, NULL AS md5_report_id, NULL AS md5_report_type, NULL AS md5, NULL AS better_md5, mariapersist_comments.account_id, mariapersist_comments.created, mariapersist_comments.content, mariapersist_accounts.display_name, mariapersist_comments.resource AS comment_resource, NULL AS parent_comment_resource, NULL AS parent_md5_report_md5, NULL AS reaction_resource, NULL AS reaction_type
+                FROM mariapersist_comments
+                INNER JOIN mariapersist_accounts ON (mariapersist_comments.account_id = mariapersist_accounts.account_id)
+                WHERE mariapersist_comments.resource LIKE "md5:%%"
+                    AND %(filter_type)s IS NULL
+                    AND %(randomize)s != 'true'
+                ORDER BY mariapersist_comments.created DESC
+                LIMIT 100
+            ) md5_comments UNION SELECT * FROM (
+                SELECT "reaction" AS activity_type, NULL AS md5_report_id, NULL AS md5_report_type, NULL AS md5, NULL AS better_md5, mariapersist_reactions.account_id, mariapersist_reactions.created, NULL AS content, mariapersist_accounts.display_name, mariapersist_comments.resource AS comment_resource, parent_comments.resource AS parent_comment_resource, parent_md5_report.md5 AS parent_md5_report_md5, mariapersist_reactions.resource AS reaction_resource, mariapersist_reactions.type AS reaction_type
+                FROM mariapersist_reactions
+                INNER JOIN mariapersist_accounts ON (mariapersist_reactions.account_id = mariapersist_accounts.account_id)
+                LEFT JOIN mariapersist_comments ON (mariapersist_comments.comment_id = REPLACE(mariapersist_reactions.resource, "comment:", ""))
+                LEFT JOIN mariapersist_comments parent_comments ON (parent_comments.comment_id = REPLACE(mariapersist_comments.resource, "comment:", ""))
+                LEFT JOIN mariapersist_md5_report parent_md5_report ON (parent_md5_report.md5_report_id = REPLACE(parent_comments.resource, "md5_report:", ""))
+                WHERE (mariapersist_reactions.resource LIKE "md5:%%" OR mariapersist_reactions.resource LIKE "comment:%%")
+                    AND (%(filter_type)s IS NULL OR parent_md5_report.type = %(filter_type)s)
+                    AND %(randomize)s != 'true'
+                ORDER BY mariapersist_reactions.created DESC
+                LIMIT 100
+            ) reactions
+            ORDER BY CASE WHEN %(randomize)s = 'true' THEN NULL ELSE created END DESC
+            LIMIT 100
+        """,
+            {"filter_type": filter_type, "randomize": randomize},
+        )
+
+        results = cursor.fetchall()
+
+        all_hashes = ["md5:" + item["md5"].hex() for item in results if item["activity_type"] == "md5_report"]
+        all_aarecords = get_aarecords_elasticsearch(list(all_hashes))
+        aarecords_dict = {rec["id"]: rec for rec in all_aarecords}
+
+        activity_items = []
+        nested_comments_map = collections.defaultdict(list)
+        for activity_item in results:
+            new_activity_item = {
+                "activity_type": activity_item["activity_type"],
+                "created": activity_item["created"],
+                "created_delta": activity_item["created"] - datetime.datetime.now(),
+                "account": {
+                    "account_id": activity_item["account_id"],
+                    "display_name": activity_item["display_name"],
+                },
+            }
+            if activity_item["activity_type"] == "md5_report":
+                hash_str = "md5:" + activity_item["md5"].hex()
+                aarecord = aarecords_dict.get(hash_str)
+                if aarecord is None:
+                    continue
+                new_activity_item = {
+                    **new_activity_item,
+                    "href": "/md5/" + activity_item["md5"].hex(),
+                    "target_description": activity_item["md5"].hex(),
+                    "md5_report": {
+                        "id": activity_item["md5_report_id"],
+                        "type": activity_item["md5_report_type"],
+                        "better_md5": activity_item["better_md5"].hex() if activity_item["better_md5"] is not None else None,
+                    },
+                    "comment": {
+                        "content": activity_item["content"],
+                    },
+                    "aarecord": aarecord,
+                }
+            elif activity_item["activity_type"] == "md5_comment":
+                new_activity_item = {
+                    **new_activity_item,
+                    "href": "/md5/" + activity_item["comment_resource"].replace("md5:", ""),
+                    "target_description": activity_item["comment_resource"].replace("md5:", ""),
+                    "comment": {
+                        "content": activity_item["content"],
+                    },
+                }
+            elif activity_item["activity_type"] == "nested_comment":
+                parent_md5 = activity_item["parent_comment_resource"].replace("md5:", "")
+                if activity_item["parent_md5_report_md5"] is not None:
+                    parent_md5 = activity_item["parent_md5_report_md5"].hex()
+                new_activity_item = {
+                    **new_activity_item,
+                    "href": "/md5/" + parent_md5,
+                    "target_description": parent_md5,
+                    "comment": {
+                        "content": activity_item["content"],
+                    },
+                }
+                nested_comments_map[activity_item["parent_comment_resource"]].append(new_activity_item)
+            elif activity_item["activity_type"] == "reaction":
+                parent_md5 = activity_item["reaction_resource"].replace("md5:", "")
+                reaction_resource_type = "md5"
+                if activity_item["comment_resource"] is not None:
+                    parent_md5 = activity_item["comment_resource"].replace("md5:", "")
+                    reaction_resource_type = "comment"
+                if activity_item["parent_comment_resource"] is not None:
+                    parent_md5 = activity_item["parent_comment_resource"].replace("md5:", "")
+                    reaction_resource_type = "nested_comment"
+                if activity_item["parent_md5_report_md5"] is not None:
+                    parent_md5 = activity_item["parent_md5_report_md5"].hex()
+                    reaction_resource_type = "nested_comment"
+                new_activity_item = {
+                    **new_activity_item,
+                    "href": "/md5/" + parent_md5,
+                    "target_description": parent_md5,
+                    "reaction": {
+                        "type": activity_item["reaction_type"],
+                        "reaction_resource_type": reaction_resource_type,
+                    },
+                }
+            if activity_item["activity_type"] != "nested_comment" or randomize != "true":
+                activity_items.append(new_activity_item)
+
+        for item in activity_items:
+            if item["activity_type"] == "md5_report":
+                item["nested_comments"] = nested_comments_map.get("md5_report:" + str(item["md5_report"]["id"]), [])
+
+        r = make_response(
+            render_template(
+                "dyn/activity.html",
+                header_active="home/activity",
+                current_account_id=allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies),
+                activity_items=activity_items,
+                md5_report_type_mapping=allthethings.utils.get_md5_report_type_mapping(allthethings.utils.get_base_lang_code(get_locale())),
+            )
+        )
+        if randomize == "true":
+            r.headers.add("Cache-Control", "no-cache")
+        return r
+
+
+@dyn.put("/dyn/lists_update/<string:resource>")
+@allthethings.utils.no_cache()
+def lists_update(resource):
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        resource_type = get_resource_type(resource)
+        if resource_type not in ["md5"]:
+            raise Exception("Invalid resource")
+
+        cursor.execute(
+            "SELECT l.list_id, le.list_entry_id FROM mariapersist_lists l "
+            "LEFT JOIN mariapersist_list_entries le ON l.list_id = le.list_id "
+            "    AND l.account_id = le.account_id AND le.resource = %(resource)s "
+            "WHERE l.account_id = %(account_id)s "
+            "ORDER BY l.updated DESC "
+            "LIMIT 10000",
+            {"account_id": account_id, "resource": resource},
+        )
+        my_lists = cursor.fetchall()
+
+        selected_list_ids = set([list_id for list_id in request.form.keys() if list_id != "list_new_name" and request.form[list_id] == "on"])
+        list_ids_to_add = []
+        list_ids_to_remove = []
+        for list_record in my_lists:
+            if list_record["list_entry_id"] is None and list_record["list_id"] in selected_list_ids:
+                list_ids_to_add.append(list_record["list_id"])
+            elif list_record["list_entry_id"] is not None and list_record["list_id"] not in selected_list_ids:
+                list_ids_to_remove.append(list_record["list_id"])
+        list_new_name = request.form["list_new_name"].strip()
+
+        if len(list_new_name) > 0:
+            for _ in range(5):
+                insert_data = {"list_id": shortuuid.random(length=7), "account_id": account_id, "name": list_new_name}
+                try:
+                    cursor.execute("INSERT INTO mariapersist_lists (list_id, account_id, name) VALUES (%(list_id)s, %(account_id)s, %(name)s)", insert_data)
+                    list_ids_to_add.append(insert_data["list_id"])
+                    break
+                except Exception as err:
+                    print("List creation error", err)
+                    pass
+
+        if len(list_ids_to_add) > 0:
+            cursor.executemany(
+                "INSERT INTO mariapersist_list_entries (account_id, list_id, resource) VALUES (%(account_id)s, %(list_id)s, %(resource)s)",
+                [{"account_id": account_id, "list_id": list_id, "resource": resource} for list_id in list_ids_to_add],
+            )
+        if len(list_ids_to_remove) > 0:
+            cursor.executemany(
+                "DELETE FROM mariapersist_list_entries WHERE account_id = %(account_id)s AND resource = %(resource)s AND list_id = %(list_id)s",
+                [{"account_id": account_id, "list_id": list_id, "resource": resource} for list_id in list_ids_to_remove],
+            )
+        mariapersist_session.commit()
+
+        return "{}"
+
+
+@dyn.get("/dyn/lists/<string:resource>")
+@allthethings.utils.no_cache()
+def lists(resource):
+    is_popover = len(request.args.get("is_popover", "").strip()) > 0
+
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+
+        cursor.execute(
+            "SELECT l.list_id, l.name, a.display_name, a.account_id FROM mariapersist_lists l "
+            "INNER JOIN mariapersist_list_entries le USING(list_id) "
+            "INNER JOIN mariapersist_accounts a ON l.account_id = a.account_id "
+            "WHERE le.resource = %(resource)s "
+            "ORDER BY l.updated DESC "
+            "LIMIT 10000",
+            {"resource": resource},
+        )
+        resource_lists = cursor.fetchall()
+
+        my_lists = []
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is not None:
+            cursor.execute(
+                "SELECT l.list_id, l.name, le.list_entry_id FROM mariapersist_lists l "
+                "LEFT JOIN mariapersist_list_entries le ON l.list_id = le.list_id "
+                "    AND l.account_id = le.account_id AND le.resource = %(resource)s "
+                "WHERE l.account_id = %(account_id)s "
+                "ORDER BY l.updated DESC "
+                "LIMIT 10000",
+                {"account_id": account_id, "resource": resource},
+            )
+            my_lists = cursor.fetchall()
+
+        return render_template(
+            "dyn/lists.html",
+            resource_list_dicts=[dict(list_record) for list_record in resource_lists],
+            my_list_dicts=[{"list_id": list_record["list_id"], "name": list_record["name"], "selected": list_record["list_entry_id"] is not None} for list_record in my_lists],
+            reload_url=f"/dyn/lists/{resource}",
+            resource=resource,
+            is_popover=is_popover,
+        )
+
+
+@dyn.get("/dyn/search_counts")
+@allthethings.utils.public_cache(minutes=5, cloudflare_minutes=60 * 3)
+def search_counts_page():
+    search_input = request.args.get("q", "").strip()
+
+    any_timeout = False
+    all_indexes = list(allthethings.utils.SEARCH_INDEX_SHORT_LONG_MAPPING.values())
+    if search_input == "":
+        search_results_raw = allthethings.utils.get_smallstats()["aggs_search_results_raw_by_search_index_long"]
+        total_by_index_long = {
+            index: {**search_results_raw[index]["hits"]["total"], "value_formatted": babel_numbers.format_decimal(search_results_raw[index]["hits"]["total"]["value"], locale=get_locale())}
+            for index in all_indexes
+        }
+        total_by_index_long["_errors"] = []
+    else:
+        search_query = {
+            "bool": {
+                "should": [
+                    {"match_phrase": {"search_only_fields.search_text": {"query": search_input}}},
+                    {"simple_query_string": {"query": search_input, "fields": ["search_only_fields.search_text"], "default_operator": "and"}},
+                ],
+            },
+        }
+
+        multi_searches_by_es_handle = collections.defaultdict(list)
+        indexes = [index_name for index_name in all_indexes if index_name not in ["aarecords_metadata"]]
+        for search_index in indexes:
+            multi_searches = multi_searches_by_es_handle[allthethings.utils.SEARCH_INDEX_TO_ES_MAPPING[search_index]]
+            multi_searches.append({"index": allthethings.utils.all_virtshards_for_index(search_index)})
+            multi_searches.append({"size": 0, "query": search_query, "track_total_hits": 10, "terminate_after": 10, "timeout": ES_TIMEOUT_PRIMARY})
+
+        total_by_index_long = {index: {"value": -1, "relation": ""} for index in all_indexes}
+        total_by_index_long["_errors"] = []
+        try:
+            # TODO: do these in parallel?
+            for es_handle, multi_searches in multi_searches_by_es_handle.items():
+                total_all_indexes = es_handle.msearch(
+                    request_timeout=10,
+                    max_concurrent_searches=10,
+                    max_concurrent_shard_requests=10,
+                    searches=multi_searches,
+                )
+                for i, result in enumerate(total_all_indexes["responses"]):
+                    if "hits" in result:
+                        result["hits"]["total"]["value_formatted"] = babel_numbers.format_decimal(result["hits"]["total"]["value"], locale=get_locale())
+                        total_by_index_long[multi_searches[i * 2]["index"][0].split("__", 1)[0]] = result["hits"]["total"]
+                    if result.get("timed_out"):
+                        total_by_index_long[multi_searches[i * 2]["index"][0].split("__", 1)[0]]["timed_out"] = True
+                        any_timeout = True
+                    total_by_index_long[multi_searches[i * 2]["index"][0].split("__", 1)[0]]["took"] = result.get("took")
+        except Exception as err:
+            total_by_index_long["_errors"].append(allthethings.utils.print_and_get_secure_error_md5(err))
+            pass
+
+    # "text/css" for DDOS-GUARD caching.
+    r = make_response(orjson.dumps(total_by_index_long), {"Content-Type": "text/css; charset=utf-8"})
+    if any_timeout or len(total_by_index_long["_errors"]) > 0:
+        r.headers.add("Cache-Control", "no-cache")
+    return r
+
+
+@dyn.put("/dyn/account/buy_membership/")
+@allthethings.utils.no_cache()
+def account_buy_membership():
+    return orjson.dumps({"error": "Lea's Archive is free; payments and memberships are disabled."}), 410
+
+
+@dyn.put("/dyn/account/mark_manual_donation_sent/<string:donation_id>")
+@allthethings.utils.no_cache()
+def account_mark_manual_donation_sent(donation_id):
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        cursor.execute(
+            "SELECT * FROM mariapersist_donations WHERE account_id = %(account_id)s AND processing_status = 0 AND donation_id = %(donation_id)s LIMIT 1",
+            {"donation_id": donation_id, "account_id": account_id},
+        )
+        donation = cursor.fetchone()
+        if donation is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        cursor.execute(
+            "UPDATE mariapersist_donations SET processing_status = 4 WHERE donation_id = %(donation_id)s AND processing_status = 0 AND account_id = %(account_id)s LIMIT 1",
+            {"donation_id": donation_id, "account_id": account_id},
+        )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.put("/dyn/account/cancel_donation/<string:donation_id>")
+@allthethings.utils.no_cache()
+def account_cancel_donation(donation_id):
+    with Session(mariapersist_engine) as mariapersist_session:
+        cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+        account_id = allthethings.utils.get_active_account_id_from_cookies(cursor, request.cookies)
+        if account_id is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        cursor.execute(
+            "SELECT * FROM mariapersist_donations WHERE account_id = %(account_id)s AND (processing_status = 0 OR processing_status = 4) AND donation_id = %(donation_id)s LIMIT 1",
+            {"account_id": account_id, "donation_id": donation_id},
+        )
+        donation = cursor.fetchone()
+        if donation is None:
+            return allthethings.utils.sign_in_first_message(), 403
+
+        cursor.execute(
+            "UPDATE mariapersist_donations SET processing_status = 2 WHERE donation_id = %(donation_id)s AND (processing_status = 0 OR processing_status = 4) AND account_id = %(account_id)s LIMIT 1",
+            {"donation_id": donation_id, "account_id": account_id},
+        )
+        mariapersist_session.commit()
+        return "{}", {"Content-Type": "text/json; charset=utf-8"}
+
+
+@dyn.get("/dyn/recent_downloads/")
+@allthethings.utils.public_cache(minutes=1, cloudflare_minutes=1)
+@cross_origin()
+def recent_downloads():
+    with Session(engine):
+        with Session(mariapersist_engine) as mariapersist_session:
+            cursor = allthethings.utils.get_cursor_ping(mariapersist_session)
+
+            cursor.execute("SELECT * FROM mariapersist_downloads ORDER BY timestamp DESC LIMIT 50")
+            downloads = cursor.fetchall()
+
+            aarecords = []
+            if len(downloads) > 0:
+                aarecords = get_aarecords_elasticsearch(["md5:" + download["md5"].hex() for download in downloads])
+            seen_ids = set()
+            seen_titles = set()
+            output = []
+            for aarecord in aarecords:
+                title = aarecord["file_unified_data"]["title_best"]
+                if aarecord["id"] not in seen_ids and title not in seen_titles:
+                    output.append({"md5": aarecord["id"].split(":", 1)[1], "title": title})
+                seen_ids.add(aarecord["id"])
+                seen_titles.add(title)
+            # "text/css" for DDOS-GUARD caching.
+            return orjson.dumps(output), {"Content-Type": "text/css; charset=utf-8"}
+
+
+@dyn.post("/dyn/log_search")
+@allthethings.utils.no_cache()
+def log_search():
+    # search_input = request.args.get("q", "").strip()
+    # if len(search_input) > 0:
+    #     with Session(mariapersist_engine) as mariapersist_session:
+    #         mariapersist_session.connection().execute(text('INSERT INTO mariapersist_searches (search_input) VALUES (:search_input)').bindparams(search_input=search_input.encode('utf-8')))
+    #         mariapersist_session.commit()
+    return ""
+
+
+@dyn.post("/dyn/log_md5")
+@allthethings.utils.no_cache()
+def log_md5():
+    return ""
+
+
+@dyn.get("/dyn/payment1b_notify/")
+@allthethings.utils.no_cache()
+def payment1b_notify():
+    return payment1_common_notify(PAYMENT1B_KEY, PAYMENT1B_ID, "payment1b_notify")
+
+
+@dyn.get("/dyn/payment1c_notify/")
+@allthethings.utils.no_cache()
+def payment1c_notify():
+    return payment1_common_notify(PAYMENT1C_KEY, PAYMENT1C_ID, "payment1c_notify")
+
+
+# @dyn.get("/dyn/payment1d_notify/")
+# @allthethings.utils.no_cache()
+# def payment1d_notify():
+#     return payment1_common_notify(PAYMENT1D_KEY, 'payment1d_notify')
+
+
+def payment1_common_notify(sign_key, expected_pid, data_key):
+    data = {
+        # Note that these are sorted by key.
+        "money": request.args.get("money"),
+        "name": request.args.get("name"),
+        "out_trade_no": request.args.get("out_trade_no"),
+        "pid": request.args.get("pid"),
+        "trade_no": request.args.get("trade_no"),
+        "trade_status": request.args.get("trade_status"),
+        "type": request.args.get("type"),
+    }
+    if data["pid"] != expected_pid:
+        print(f"Warning: failed {data_key} request because of unexpected pid.")
+        return "fail"
+    sign_str = "&".join([f"{k}={v}" for k, v in data.items()]) + sign_key
+    sign = hashlib.md5((sign_str).encode()).hexdigest()
+    if not hmac.compare_digest(sign, request.args.get("sign", "")):
+        print(f"Warning: failed {data_key} request because of incorrect signature for out_trade_no={data['out_trade_no']}.")
+        return "fail"
+    if data["trade_status"] == "TRADE_SUCCESS":
+        with mariapersist_engine.connect() as connection:
+            donation_id = data["out_trade_no"]
+            connection.connection.ping(reconnect=True)
+            cursor = connection.connection.cursor(pymysql.cursors.DictCursor)
+            if allthethings.utils.confirm_membership(cursor, donation_id, data_key, data):
+                return "success"
+            else:
+                return "fail"
+    return "success"
+
+
+@dyn.post("/dyn/payment2_notify/")
+@allthethings.utils.no_cache()
+def payment2_notify():
+    payload = request.get_json(silent=True) or {}
+    sign_str = orjson.dumps(dict(sorted(payload.items())))
+    expected_sig = hmac.new(PAYMENT2_HMAC.encode(), sign_str, hashlib.sha512).hexdigest()
+    if not hmac.compare_digest(request.headers.get(PAYMENT2_SIG_HEADER or "", ""), expected_sig):
+        print("Warning: failed payment2_notify request because of incorrect signature.")
+        return "Bad request", 404
+    payment_id = str(payload.get("payment_id"))
+    if not allthethings.utils.is_safe_payment2_id(payment_id):
+        print("Warning: failed payment2_notify request because of invalid payment_id.")
+        return "Bad request", 400
+    with mariapersist_engine.connect() as connection:
+        connection.connection.ping(reconnect=True)
+        cursor = connection.connection.cursor(pymysql.cursors.DictCursor)
+        _payment2_status, payment2_request_success, _payment2_confirmed = allthethings.utils.payment2_check(lambda: cursor, payment_id)
+        if not payment2_request_success:
+            return "Error happened", 404
+    return ""
+
+
+@dyn.post("/dyn/payment3_notify/")
+@allthethings.utils.no_cache()
+def payment3_notify():
+    data = {
+        # Note that these are sorted by key.
+        "amount": request.form.get("amount", ""),
+        "mchOrderId": request.form.get("mchOrderId", ""),
+        "orderId": request.form.get("orderId", ""),
+        "remark": request.form.get("remark", ""),
+        "status": request.form.get("status", ""),
+        "time": request.form.get("time", ""),
+    }
+    sign_str = "&".join([f"{k}={v}" for k, v in data.items()]) + "&key=" + PAYMENT3_KEY
+    sign = hashlib.md5((sign_str).encode()).hexdigest()
+    if not hmac.compare_digest(sign, request.form.get("sign", "")):
+        print(f"Warning: failed payment3_status_callback request because of incorrect signature for mchOrderId={data['mchOrderId']}.")
+        return "FAIL"
+    if str(data["status"]) in ["2", "3"]:
+        with mariapersist_engine.connect() as connection:
+            donation_id = data["mchOrderId"]
+            connection.connection.ping(reconnect=True)
+            cursor = connection.connection.cursor(pymysql.cursors.DictCursor)
+            if allthethings.utils.confirm_membership(cursor, donation_id, "payment3_status_callback", data):
+                return "SUCCESS"
+            else:
+                return "FAIL"
+    return "SUCCESS"
+
+
+# @dyn.post("/dyn/hoodpay_notify/")
+# @allthethings.utils.no_cache()
+# def hoodpay_notify():
+#     donation_id = request.json["forPaymentEvents"]["metadata"]["donation_id"]
+#     with mariapersist_engine.connect() as connection:
+#         cursor = allthethings.utils.get_cursor_ping_conn(connection)
+
+#         cursor.execute("SELECT * FROM mariapersist_donations WHERE donation_id = %(donation_id)s LIMIT 1")
+#         donation = cursor.fetchone()
+#         if donation is None:
+#             return allthethings.utils.sign_in_first_message(), 403
+#         donation_json = orjson.loads(donation["json"])
+#         hoodpay_status, hoodpay_request_success = allthethings.utils.hoodpay_check(cursor, donation_json["hoodpay_request"]["data"]["id"], donation_id)
+#         if not hoodpay_request_success:
+#             return "Error happened", 404
+#     return ""
+
+
+# @dyn.post("/dyn/hoodpay_notify/<string:donation_id>")
+# @allthethings.utils.no_cache()
+# def hoodpay_notify(donation_id):
+#     with mariapersist_engine.connect() as connection:
+#         connection.connection.ping(reconnect=True)
+#         donation = connection.execute(select(MariapersistDonations).where(MariapersistDonations.donation_id == donation_id).limit(1)).first()
+#         if donation is None:
+#             return allthethings.utils.sign_in_first_message(), 403
+#         donation_json = orjson.loads(donation['json'])
+#         cursor = connection.connection.cursor(pymysql.cursors.DictCursor)
+#         hoodpay_status, hoodpay_request_success = allthethings.utils.hoodpay_check(cursor, donation_json['hoodpay_request']['data']['id'], donation_id)
+#         if not hoodpay_request_success:
+#             return "Error happened", 404
+#     return ""
+
+
+@dyn.post("/dyn/gc_notify/")
+@allthethings.utils.no_cache()
+def gc_notify():
+    sig = request.headers.get("X-GC-NOTIFY-SIG", "")
+    if not hmac.compare_digest(sig, GC_NOTIFY_SIG or ""):
+        print("Warning: gc_notify message has incorrect signature")
+        return "", 404
+
+    time.sleep(random.random() * 8)
+
+    with mariapersist_engine.connect() as connection:
+        return allthethings.utils.gc_notify(allthethings.utils.get_cursor_ping_conn(connection), request.get_data())

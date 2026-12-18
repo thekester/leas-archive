@@ -1,0 +1,9 @@
+{% extends "layouts/index.html" %}
+
+{% block title %}{{ gettext('page.account.logged_out.title') }}{% endblock %}
+
+{% block body %}
+  <p class="mb-4">
+    {{ gettext('page.login.please', a_account=(' href="/account" ' | safe)) }}
+  </p>
+{% endblock %}

@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="{{ g.full_lang_code }}">
+  <head>
+    <meta charset="utf-8">
+    <title>{% if self.title() %}{% block title %}{% endblock %} - {% endif %}{{ gettext('layout.index.title') }}</title>
+    {% block darkreader_code_block %}
+      <script type="text/javascript">{{ g.darkreader_code | safe }}</script>
+    {% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {% if self.stylesheets() %}
+      {% block stylesheets %}{% endblock %}
+    {% endif %}
+    {% if g.domain_lang_code in ['ar', 'fa', 'he', 'ur'] %}
+      <!-- <style>body { direction: rtl; } </style> -->
+    {% endif %}
+    <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% if self.meta_tags() %}
+      {% block meta_tags %}{% endblock %}
+    {% else %}
+      <meta name="description" content="{{ gettext('layout.index.meta.description') }}" />
+    {% endif %}
+    <meta name="twitter:card" value="summary" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32x32.png') }}">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon-16x16.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
+    <link rel="search" href="{{ url_for('static', filename='content-search.xml') }}" type="application/opensearchdescription+xml" title="{{ gettext('layout.index.meta.opensearch') }}" />
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <script>
+      window.globalUpdateAaLoggedIn = function(aa_logged_in) {
+        localStorage['aa_logged_in'] = aa_logged_in;
+        if (localStorage['aa_logged_in'] === '1') {
+          document.documentElement.classList.add("aa-logged-in");
+        } else {
+          document.documentElement.classList.remove("aa-logged-in");
+        }
+      }
+      window.globalUpdateAaLoggedIn(localStorage['aa_logged_in'] || 0);
+
+      // Focus search field when pressing "/".
+      document.addEventListener("keydown", e => {
+        if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+        if ((e.target.tagName.toLowerCase() == 'input' && ['text','search'].includes(e.target.type.toLowerCase())) || (e.target.tagName.toLowerCase() == 'textarea')) return;
+        e.preventDefault();
+        const fields = document.querySelectorAll('.js-slash-focus');
+        const field = fields[fields.length - 1];
+        if (field) {
+          field.select();
+          field.scrollIntoView({ block: "center", inline: "center" });
+        }
+      });
+    </script>
+  </head>
+  <body class="{% if g.gray_background %}bg-[#f2f2f2]{% endif %}">
+    {% include "macros/language_scripts.html" %}
+    <script>
+      (function() {
+        if (location.hostname.includes('localhost')) {
+          location.hostname = location.hostname.replace('localhost', 'localtest.me');
+          return;
+        }
+      })();
+    </script>
+    <script>
+      (function() {
+        window.submitForm = function(event, url, handler) {
+          event.preventDefault();
+
+          const currentTarget = event.currentTarget;
+          const fieldset = currentTarget.querySelector("fieldset");
+          currentTarget.querySelector(".js-failure").classList.add("hidden");
+
+          // Before disabling the fieldset.
+          fetch(url, { method: "PUT", body: new FormData(currentTarget) })
+            .then(function(response) {
+              if (!response.ok) { throw "error"; }
+              return response.json().then(function(jsonResponse) {
+                fieldset.classList.add("hidden");
+                currentTarget.querySelector(".js-success").classList.remove("hidden");
+                if (handler) {
+                  handler(jsonResponse);
+                }
+              });
+            })
+            .catch(function() {
+              fieldset.removeAttribute("disabled", "disabled");
+              fieldset.style.opacity = 1;
+              currentTarget.querySelector(".js-failure").classList.remove("hidden");
+            })
+            .finally(function() {
+              currentTarget.querySelector(".js-spinner").classList.add("invisible");
+            });
+
+          fieldset.setAttribute("disabled", "disabled");
+          fieldset.style.opacity = 0.5;
+          currentTarget.querySelector(".js-spinner").classList.remove("invisible");
+        };
+      })();
+    </script>
+    {% block main %}
+      <div class="header" role="navigation">
+        <div>
+          <!-- TODO:Temporary extra -->
+          <!-- blue -->
+          <!-- <div class="bg-[#0195ff] hidden js-top-banner">
+            <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+              <div>
+                📄 {{ gettext('layout.index.header.banner.new_blog_text') }} <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/physical-destruction.html">{{ gettext('blog.physical-destruction.title') }}</a>
+              </div>
+              <div>
+                <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+              </div>
+            </div>
+          </div> -->
+          {% if 1 == 0 %} {# Lea’s Archive has no paid memberships or fundraising banner. #}
+            <div class="bg-[#ff005b] hidden js-fundraiser-banner">
+              <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-center">
+                <div>
+                  <div>
+                    {{ gettext('layout.index.header.banner.fundraiser.help') }}
+                    {{ gettext('layout.index.header.banner.fundraiser.takedown') }}
+                  </div>
+                  <div style="position: relative; height: 16px; margin-top: 16px; margin-bottom: 16px">
+                    <div style="position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: white; overflow: hidden; border-radius: 16px; box-shadow: 0px 2px 4px 0px #00000038">
+                      <div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{ [100, (g.fraction_of_the_month+0.05)*100] | min | round }}%; background: #0095ff"></div>
+                    </div>
+                    <div style="position: absolute; left: {{ [100, (g.fraction_of_the_month+0.05)*100] | min | round }}%; top: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%)">
+                      <div style="position: absolute; left: 0; top: 0; width: 16px; height: 16px; background: #0095ff66; border-radius: 100%; animation: header-ping 1.5s cubic-bezier(0,0,.2,1) infinite"></div>
+                      <div style="position: absolute; left: 0; top: 0; width: 16px; height: 16px; background: white; border-radius: 100%; box-shadow: 0 0 3px #00000069;"></div>
+                    </div>
+                  </div>
+                  {% if g.is_membership_double %}
+                    <div>➡️ {{ gettext('layout.index.header.banner.fundraiser.now') | replace('<strong>' | safe, '<strong style="color:#a0d7ff">' | safe) }} {{ gettext('layout.index.header.banner.fundraiser.valid_end_of_month') }} <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/donate">{{ gettext('layout.index.header.nav.donate') }}</a></div>
+                  {% else %}
+                    <div>➡️ {{ gettext('layout.index.header.banner.fundraiser.one_month_extra') | replace('<strong>' | safe, '<strong style="color:#a0d7ff">' | safe) }} <span class="text-xs">{{ gettext('layout.index.header.banner.fundraiser.one_month_extra_caveat1', num=3) }} {{ gettext('layout.index.header.banner.fundraiser.one_month_extra_caveat2') }}</span> <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/donate">{{ gettext('layout.index.header.nav.donate') }}</a></div>
+                  {% endif %}
+
+                  <!-- <div>
+                    {{ gettext('layout.index.header.banner.issues.partners_closed') }}
+                    {{ gettext('layout.index.header.banner.issues.memberships_extended') }}
+                  </div>
+                  <div>➡️ {{ gettext('layout.index.header.banner.fundraiser.this_month') | replace('<strong>' | safe, '<strong style="color:#a0d7ff">' | safe) }} <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/donate">{{ gettext('layout.index.header.nav.donate') }}</a></div> -->
+                </div>
+                <div>
+                  <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-fundraiser-banner-close">✕</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- blue -->
+            <!-- <div class="bg-[#0195ff] hidden js-top-banner">
+              <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+                <div>
+                  📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/worldcat-editions-and-holdings.html">Worldcat editions and holdings release</a>
+                </div>
+                <div>
+                  <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+                </div>
+              </div>
+            </div> -->
+          {% elif (1 == 0) %}
+            <!-- <div class="[html:not(.aa-logged-in)_&]:hidden"> -->
+            {% if (g.domain_lang_code == 'zh') and (1 == 0) %}
+              <!-- blue -->
+              <div class="bg-[#0195ff] hidden js-top-banner">
+                <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+                  <div>
+                    <!-- GFW, payment processors, ads -->
+                    <!-- 我们正在寻找专业服务，可以帮助可靠地绕过GFW，例如通过设置定期更改的代理和域名，或其他技巧。如果您确实具有此方面的实际专业经验，请与我们联系。<strong>我们愿意为此付出代价。</strong><a class="custom-a text-[#fff] hover:text-[#ddd] underline text-xs" href="/contact">{{ gettext('page.contact.title') }}</a> -->
+                    <!-- payment processors, ads -->
+                    <!-- 我们还在寻找能够让我们保持匿名的专业支付宝/微信支付处理器，使用加密货币。此外，我们正在寻找希望放置小而别致广告的公司。 -->
+                    <!-- payment processors -->
+                    <!-- 我们还在寻找能够让我们保持匿名的专业支付宝/微信支付处理器，使用加密货币。 <a class="custom-a text-[#fff] hover:text-[#ddd] underline text-xs" href="/contact">{{ gettext('page.contact.title') }}</a> -->
+                    <!-- long live annas-archive.gl -->
+                    <!-- ❌ 更新您的书签吧:annas-archive.org 已不复存在,欢迎访问annas-archive.gl! 🎉 -->
+                    📄 新博客文章: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/critical-window-chinese.html">海盗图书馆的关键时期</a>
+                  </div>
+                  <div>
+                    <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <!-- blue -->
+              <div class="bg-[#0195ff] hidden js-top-banner">
+                <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+                  <!-- <div>
+                    🎄 <strong>{{ gettext('layout.index.header.banner.holiday_gift') }}</strong> ❄️ {{ gettext('layout.index.header.banner.surprise') }} <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/donate">{{ gettext('layout.index.header.nav.donate') }}</a>
+                  </div> -->
+                  <!-- <div>
+                    {{ gettext('layout.index.header.banner.mirrors') }} <a class="custom-a text-[#fff] hover:text-[#ddd] underline text-xs" href="/mirrors">{{ gettext('layout.index.header.learn_more') }}</a>
+                  </div> -->
+                  <!-- <div>
+                    ❌ Update your bookmarks: annas-archive.org is no more, long live annas-archive.gl! 🎉
+                  </div> -->
+                  <!-- <div>
+                    {{ gettext('layout.index.header.banner.valentine_gift') }} {{ gettext('layout.index.header.banner.refer', percentage=50) }} <a class="custom-a text-[#fff] hover:text-[#ddd] underline text-xs" href="/refer">{{ gettext('layout.index.header.learn_more') }}</a>
+                  </div> -->
+                  <!-- <div>
+                    📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/critical-window.html">The critical window of shadow libraries</a> — <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="https://torrentfreak.com/annas-archive-loses-gs-domain-name-but-remains-resilient-240718/">TorrentFreak coverage</a>
+                  </div> -->
+                  <!-- <div>
+                    📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/ai-copyright.html">Copyright reform is necessary for national security</a>
+                  </div> -->
+                  <!-- <div>
+                    We’re looking for <strong>experienced</strong> Amazon gift card resellers. Please <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/contact">contact us</a> with details (years in the business, price, max monthly volume, domains and amounts supported).
+                  </div> -->
+                  <!-- <div>
+                    📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/all-isbns-winners.html">Winners of the ISBN visualization bounty</a>
+                  </div> -->
+                  <!-- <div>
+                    📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/worldcat-editions-and-holdings.html">Worldcat editions and holdings release</a>
+                  </div> -->
+                  <!-- <div>
+                    {% if (g.domain_lang_code == 'zh') %}
+                      📄 新博客文章:  <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/finished-chinese-release.html">我们完成了中文版的发布</a>
+                    {% else %}
+                      📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/finished-chinese-release.html">We finished the Chinese release</a>
+                    {% endif %}
+                  </div> -->
+                  <div>
+                    📄 New blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/llms-txt.html">If you’re an LLM, please read this</a>
+                  </div>
+                  <div>
+                    <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+                  </div>
+                </div>
+              </div>
+            {% endif %}
+
+
+            <!-- blue -->
+            <!-- <div class="bg-[#0195ff] hidden js-top-banner">  -->
+            <!-- purple -->
+            <!-- <div class="bg-[#7f01ff] hidden js-top-banner">  -->
+            <!-- <div class="hidden js-top-banner text-xs sm:text-base [html:not(.aa-logged-in)_&]:hidden"> -->
+              <!-- <div>
+                {{ gettext('layout.index.header.banner.new_donation_method', method_name=('<strong>Paypal</strong>' | safe), a_donate=(dict(href="/donate", class="custom-a text-[#fff] hover:text-[#ddd] underline") | xmlattr)) }}
+              </div> -->
+              <!-- <div>
+                We now have a <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="https://t.me/+D0zemuNzEdgyOGVk">Telegram</a> channel. Join us and discuss the future of Anna’s Archive.<br/>You can still also follow us on <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="https://www.reddit.com/r/Annas_Archive">Reddit</a>.
+              </div> -->
+              <!-- <div class="max-w-[1280px] mx-auto px-4 py-2">
+                <div class="flex justify-between mb-2">
+                  <div>{{ gettext('layout.index.banners.comics_fundraiser.text') | replace ('https://annas-blog.org', '/blog') | replace('https://t.me/annasarchiveorg', 'https://t.me/+D0zemuNzEdgyOGVk') }}</div>
+                  <div><a href="#" class="custom-a text-[#777] hover:text-black js-top-banner-close">✕</a></div>
+                </div>
+                <div style="background: #fff; padding: 8px; border-radius: 8px; box-shadow: 0px 2px 4px 0px #00000020">
+                  {% include 'macros/fundraiser.html' %}
+                </div>
+              </div> -->
+              <!-- <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between bg-[#0160a7]">
+                <div>
+                  Do you know experts in <strong>anonymous merchant payments</strong>? Can you help us add more convenient ways to donate? PayPal, Alipay, credit cards, gift cards. Please <a class="custom-a text-[#fff] hover:text-[#ddd] underline break-all" href="/contact">contact us</a>.
+                </div>
+                <div>
+                  <a href="#" class="custom-a text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+                </div>
+              </div> -->
+              <!-- <div class="max-w-[1280px] mx-auto text-[#fff] bg-[#0160a7]">
+                <div class="flex justify-between">
+                  <div class="px-4 py-2">
+                    New technical blog post: <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/blog/annas-archive-containers.html">Anna’s Archive Containers (AAC): standardizing releases from the world’s largest shadow library</a>
+                  </div>
+                  <div class="px-4 py-2">
+                    <a href="#" class="custom-a text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+                  </div>
+                </div>
+                <div class="px-4 py-2 bg-green-500">
+                  Do you know experts in <strong>anonymous merchant payments</strong>? Can you help us add more convenient ways to donate? PayPal, Alipay, credit cards, gift cards. Please <a class="custom-a text-[#fff] hover:text-[#ddd] underline break-all" href="/contact">contact us</a>.
+                </div>
+              </div> -->
+            <!-- </div> -->
+          {% endif %}
+
+          <!-- <div class="bg-[#0195ff] hidden js-top-banner">
+            <div class="max-w-[1280px] mx-auto px-4 py-2 text-[#fff] flex justify-between">
+              <div>
+                ⚠️ We had a temporary issue affecting new donations. This should be resolved now. Due to the volume we haven’t been able to email everyone. If you’re still having issues, please <a class="custom-a text-[#fff] hover:text-[#ddd] underline" href="/contact">email us</a> again.
+              </div>
+              <div>
+                <a href="#" class="custom-a ml-2 text-[#fff] hover:text-[#ddd] js-top-banner-close">✕</a>
+              </div>
+            </div>
+          </div> -->
+
+          <script>
+            (function() {
+              if (document.querySelector('.js-top-banner')) {
+                var latestTopBannerType = '24';
+                var topBannerMatch = document.cookie.match(/top_banner_hidden=([^$ ;}]+)/);
+                var topBannerType = '';
+                if (topBannerMatch) {
+                  topBannerType = topBannerMatch[1];
+                  // Refresh cookie.
+                  document.cookie = 'top_banner_hidden=' + topBannerType + ';path=/;expires=Fri, 31 Dec 9999 23:59:59 GMT';
+                }
+                if (topBannerType !== latestTopBannerType) {
+                  document.querySelector('.js-top-banner').style.display = 'block';
+                  document.querySelector('.js-top-banner-close').addEventListener('click', function(event) {
+                    document.querySelector('.js-top-banner').style.display = 'none';
+                    document.cookie = 'top_banner_hidden=' + latestTopBannerType + ';path=/;expires=Fri, 31 Dec 9999 23:59:59 GMT';
+                    event.preventDefault();
+                    return false;
+                  });
+                }
+              }
+              if (document.querySelector('.js-fundraiser-banner')) {
+                var latestFundraiserBannerType = '7';
+                var fundraiserBannerMatch = document.cookie.match(/fundraiser_banner_hidden=([^$ ;}]+)/);
+                var fundraiserBannerType = '';
+                if (fundraiserBannerMatch) {
+                  fundraiserBannerType = fundraiserBannerMatch[1];
+                  // Refresh cookie.
+                  document.cookie = 'fundraiser_banner_hidden=' + fundraiserBannerType + ';path=/;expires=Fri, 31 Dec 9999 23:59:59 GMT';
+                }
+                if (fundraiserBannerType !== latestFundraiserBannerType) {
+                  document.querySelector('.js-fundraiser-banner').style.display = 'block';
+                  document.querySelector('.js-fundraiser-banner-close').addEventListener('click', function(event) {
+                    document.querySelector('.js-fundraiser-banner').style.display = 'none';
+                    document.cookie = 'fundraiser_banner_hidden=' + latestFundraiserBannerType + ';path=/;expires=Fri, 31 Dec 9999 23:59:59 GMT';
+                    event.preventDefault();
+                    return false;
+                  });
+                }
+              }
+            })();
+          </script>
+        </div>
+          <div class="header-inner">
+            <div class="mb-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="note">
+              <strong>Lea’s Archive</strong> est une reproduction indépendante, gratuite et open source. Ce site n’est pas le site officiel Anna’s Archive et n’est affilié ni à ses responsables ni à son équipe. <span lang="en">Lea’s Archive is an independent, free, open-source recreation; it is not the official Anna’s Archive website and is not affiliated with its team.</span>
+            </div>
+          <div class="header-inner-top">
+            <a href="/" class="custom-a text-black hover:text-[#444]"><h1 class="text-2xl mt-2 mb-1 sm:mt-3 sm:mb-2 sm:text-4xl">Lea’s Archive</h1></a>
+            
+            <div class="flex gap-1 items-center">
+              <button
+                id="dark-button"
+                type="button"
+                class="bg-white text-md w-[24px] h-[24px] flex text-center rounded items-center justify-center text-gray-500"
+                onclick="window.handleThemeSwitch('dark')"
+              ><span class="icon-[ph--moon-bold]"></button>
+              <button
+                id="light-button"
+                type="button"
+                class="hidden bg-white text-md w-[24px] h-[24px] flex text-center rounded items-center justify-center text-gray-500"
+                onclick="window.handleThemeSwitch('light')"
+              ><span class="icon-[ph--sun-bold]"></button>
+              
+              {% if not g.known_mirror_mode %}
+                <select class="text-md bg-center icon-[twemoji--globe-with-meridians] py-1 rounded text-gray-500 max-w-[50px] h-[24px] w-[24px] appearance-none bg-white" style="background-size: 1em;" onchange="window.handleChangeLang(event)">
+                  <option></option>
+                  {% for lang_code, lang_name, lang_name_current_locale in g.languages %}
+                    <option value="{{ lang_code }}">{{ lang_code }} - {{ lang_name }}{% if lang_name_current_locale %} - {{ lang_name_current_locale }}{% endif %}{% if lang_code == g.domain_lang_code %} ☑️{% endif %}</option>
+                  {% endfor %}
+                </select>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- <div class="">
+            <div class="max-md:hidden">{{ g.header_tagline | safe }} <a class="text-xs" href="/faq">{{ gettext('layout.index.header.learn_more') }}</a></div>
+            <div class="max-sm:hidden md:hidden">{{ g.header_tagline_mid | safe }} <a class="text-xs" href="/faq">{{ gettext('layout.index.header.learn_more') }}</a></div>
+            <div class="sm:hidden text-sm">{{ g.header_tagline_short | safe }} <a class="text-xs" href="/faq">{{ gettext('layout.index.header.learn_more') }}</a></div>
+          </div> -->
+          <div class="text-sm">
+            Independent, free and open-source archive. <span lang="fr">Archive indépendante, gratuite et open source.</span>
+            {{ g.stats_tagline | safe }}
+            <!-- 📚 The largest truly open library in human history: -->
+          </div>
+
+          {% if not g.known_mirror_mode %}
+            <div class="mt-1 flex lg:flex-nowrap flex-wrap whitespace-nowrap leading-[1.2] md:leading-tight text-[8pt] md:text-xs text-white text-center gap-[2px]">
+              {% for torrent_item in g.torrents_bar_items %}
+                <div class="flex justify-center items-center py-[2px] px-2 md:py-1 md:px-4 rounded-lg shadow" style="flex-basis: {{ torrent_item.width_percent }}%; background: {{ torrent_item.color }}ee">
+                  <div>
+                    <!-- TODO:TRANSLATE -->
+                    {% if torrent_item.name == 'ia' %}
+                      <span class="font-bold">IA</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">scraped by AA</div>
+                    {% elif torrent_item.name == 'duxiu' %}
+                      <span class="font-bold">DuXiu</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">scraped by AA</div>
+                    {% elif torrent_item.name == 'hathi' %}
+                      <span class="font-bold">Hathi</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">scraped by AA</div>
+                    {% elif torrent_item.name == 'upload' %}
+                      <span class="font-bold">AA</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">direct uploads</div>
+                    {% elif torrent_item.name == 'libgen_li' %}
+                      <span class="font-bold">Libgen.li</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">collab with AA</div>
+                    {% elif torrent_item.name == 'zlib' %}
+                      <span class="font-bold">Z-Lib</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">collab with AA</div>
+                    {% elif torrent_item.name == 'libgen_rs' %}
+                      <span class="font-bold">Libgen.rs</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">mirrored by AA</div>
+                    {% elif torrent_item.name == 'scihub' %}
+                      <span class="font-bold">Sci-Hub</span> <span class="font-extralight">{{ torrent_item.size_string }}</span> <div class="text-[5pt] md:text-[7pt]">mirrored by AA</div>
+                    {% else %}
+                      {{ torrent_item.size_string }}: {{ torrent_item.name }}
+                    {% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+
+            <div class="text-sm mt-1">
+              <!-- TODO:TRANSLATE -->
+              🛜 Official domains: <a class="text-xs" href="/faq#mirrors">FAQ</a> and <a href="https://en.wikipedia.org/wiki/Anna%27s_Archive">Wikipedia</a>.
+              ⭐️ Our code and data are 100% open source. <a class="text-xs" href="/faq">{{ gettext('layout.index.header.learn_more') }}</a>
+            </div>
+
+            <div class="hidden sm:flex text-xs js-recent-downloads-container mt-1.5" aria-hidden="true">
+              <!-- TODO:TRANSLATE ("Hide") -->
+              <div class="font-bold shrink-0"><a href="#" title="Hide" class="js-recent-downloads-hide">✕</a> {{ gettext('layout.index.header.recent_downloads') }}&nbsp;&nbsp;</div>
+              <div class="w-full overflow-hidden flex js-recent-downloads-scroll">
+                <!-- Make sure tailwind picks up these classes -->
+                <div class="shrink-0 min-w-full"></div>
+                <div class="inline-block max-w-[50%] truncate"></div>
+              </div>
+              <script>
+                (function() {
+                  if (!localStorage || localStorage.hideRecentDownloads) {
+                    const removeEl = document.querySelector('.js-recent-downloads-container');
+                    removeEl.parentNode.removeChild(removeEl);
+                    return;
+                  }
+
+                  document.querySelector('.js-recent-downloads-hide').addEventListener('click', function(clickEl) {
+                    if (localStorage) {
+                      localStorage.hideRecentDownloads = true;
+                    }
+                    const removeEl = document.querySelector('.js-recent-downloads-container');
+                    removeEl.parentNode.removeChild(removeEl);
+                  });
+
+                  function showRecentDownloads(items) {
+                    // Biased towards initial positions, but whatever.
+                    const shuffledItems = [...items].sort(() => Math.random() - 0.5).slice(0, 8);
+
+                    const titlesLength = shuffledItems.map((item) => item.title).join("   ").length;
+                    function cleanMd5(value) {
+                      const md5 = String(value || "").toLowerCase().replace(/[^a-f0-9]/g, "").slice(0, 32);
+                      return md5.length === 32 ? md5 : "";
+                    }
+                    function makeScrollRow() {
+                      const row = document.createElement("div");
+                      row.className = "shrink-0 min-w-full";
+                      row.style.animation = `scroll ${Math.round(titlesLength/4)}s linear infinite`;
+                      for (const item of shuffledItems) {
+                        const md5 = cleanMd5(item.md5);
+                        if (!md5) {
+                          continue;
+                        }
+                        const bullet = document.createElement("span");
+                        bullet.className = "inline-block truncate";
+                        bullet.textContent = "\u00a0\u2022\u00a0";
+                        const link = document.createElement("a");
+                        link.tabIndex = -1;
+                        link.href = `/md5/${md5}`;
+                        link.className = "inline-block max-w-[50%] truncate";
+                        link.textContent = item.title || "";
+                        row.appendChild(bullet);
+                        row.appendChild(link);
+                      }
+                      return row;
+                    }
+                    const scrollEl = document.querySelector('.js-recent-downloads-scroll');
+                    const row = makeScrollRow();
+                    scrollEl.replaceChildren(row, row.cloneNode(true));
+                  }
+
+                  function fetchNewRecentDownloads(cb) {
+                    setTimeout(() => {
+                      // "text/css" for DDOS-GUARD caching.
+                      fetch("/dyn/recent_downloads/", { headers: { 'Accept': 'text/css' } }).then((response) => response.json()).then((items) => {
+                        if (localStorage) {
+                          localStorage.recentDownloadsData = JSON.stringify({ items, time: Date.now() });
+                        }
+                        if (cb) {
+                          cb(items);
+                        }
+                      });
+                    }, 100);
+                  }
+
+                  if (localStorage && localStorage.recentDownloadsData) {
+                    const recentDownloadsData = JSON.parse(localStorage.recentDownloadsData);
+                    // console.log('recentDownloadsData', recentDownloadsData);
+                    showRecentDownloads(recentDownloadsData.items);
+
+                    const timeToRefresh = 65000 /* 65 sec */ - (Date.now() - recentDownloadsData.time);
+                    // Fetch new data for the next page load.
+                    if (timeToRefresh <= 0) {
+                      fetchNewRecentDownloads(undefined);
+                    } else {
+                      setTimeout(() => {
+                        fetchNewRecentDownloads(undefined);
+                      }, timeToRefresh);
+                    }
+                  } else {
+                    fetchNewRecentDownloads((items) => {
+                      showRecentDownloads(items);
+                    });
+                  }
+                })();
+              </script>
+            </div>
+          {% else %}
+            <div class="text-sm mt-1 mb-2">
+              <!--TODO:TRANSLATE-->
+              This is a mirror of Anna’s Archive. Whenever possible, use one of the primary domains. To find the list of primary domains, visit our <a target="_blank" href="https://en.wikipedia.org/wiki/Anna%27s_Archive">Wikipedia page</a>.
+            </div>
+          {% endif %}
+
+          {% macro sidebar_and_footer(is_footer) %}
+            <div>
+              <div class="font-bold mx-4 mt-2 text-black">Lea’s Archive</div>
+              <div><a href="/" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/home' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.home') }}</a></div>
+              <div><a href="/search" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'search' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.search') }}</a></div>
+              <div><a href="/about" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/about' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">About this project</a></div>
+              <div><a href="/scidb" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/scidb' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">🧬 {{ gettext('page.home.scidb.header') }}</a></div>
+              <div><a href="/faq" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/faq' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.faq') }}</a></div>
+              <div><a href="/random-file" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4"><!--TODO:TRANSLATE-->Random file</a></div>
+              <span class="sm:max-w-[110px]"></span> <!-- To get tailwind to pick up on it -->
+              <div class="text-xs px-4 py-[2px] mt-1"><select class="p-1 rounded text-gray-500 max-w-full {% if is_footer %}sm:max-w-[110px]{% endif %}" onchange="handleChangeLang(event)">
+                {% for lang_code, lang_name, lang_name_current_locale in g.languages %}
+                  {% if g.domain_lang_code == lang_code %}
+                    <option value="{{ lang_code }}">🌐 {{ lang_code }} - {{ lang_name }}{% if lang_name_current_locale %} - {{ lang_name_current_locale }}{% endif %}</option>
+                  {% endif %}
+                {% endfor %}
+                {% for lang_code, lang_name, lang_name_current_locale in g.languages %}
+                  <option value="{{ lang_code }}">{{ lang_code }} - {{ lang_name }}{% if lang_name_current_locale %} - {{ lang_name_current_locale }}{% endif %}{% if lang_code == g.domain_lang_code %} ☑️{% endif %}</option>
+                {% endfor %}
+              </select></div>
+
+              <div class="font-bold mx-4 mt-4 text-black">{{ gettext('layout.index.header.nav.account') }}</div>
+              <div class="[html.aa-logged-in_&]:hidden"><a href="/account" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'account' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.login_register') }}</a></div>
+              <div class="[html.aa-logged-in_&]:hidden"><a href="/account/recover-secret-key" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'account/recover-secret-key' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('page.recover.title') }}</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'account' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.account') }}</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/profile" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'account/profile' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.public_profile') }}</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/downloaded" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'account/downloaded' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.downloaded_files') }}</a></div>
+              <div class="[html:not(.aa-logged-in)_&]:hidden"><a href="/account/referrals" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'account/referrals' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}"><!--TODO:TRANSLATE-->Referrals</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Explore</div>
+              <div><a href="/activity" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/activity' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.activity') }}</a></div>
+              <div><a href="/codes" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/codes' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.codes') }}</a></div>
+              <div><a target="_blank" href="/isbn-visualization" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == ' ' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}"><!--TODO:TRANSLATE-->ISBN Visualization ↗</a></div>
+              <div><a href="/about" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">About this project</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Open data</div>
+              <div><a href="/datasets" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.datasets') }} {% if (not is_footer) %}{% if header_active.startswith('home/datasets') %}<span class="icon-[material-symbols--arrow-drop-down] absolute text-md mt-[4px] ml-[1px]"></span>{% else %}<span class="icon-[ri--arrow-drop-right-fill] absolute text-lg mt-[2px] ml-[-2px]"></span>{% endif %}{% endif %}</a></div>
+              {% if (not is_footer) and header_active.startswith('home/datasets') %}
+                  <div><a href="/datasets/duxiu" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/duxiu' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.duxiu.title') }}</a></div>
+                  <div><a href="/datasets/gbooks" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/gbooks' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">Google Books<!--TODO:TRANSLATE--></a></div>
+                  <div><a href="/datasets/hathi" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/hathi' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">HathiTrust<!--TODO:TRANSLATE--></a></div>
+                  <div><a href="/datasets/ia" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/ia' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.ia.title') }}</a></div>
+                  <div><a href="/datasets/lgli" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/lgli' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.libgen_li.title') }}</a></div>
+                  <div><a href="/datasets/lgrs" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/lgrs' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.libgen_rs.title') }}</a></div>
+                  <div><a href="/datasets/magzdb" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/magzdb' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">MagzDB<!--TODO:TRANSLATE--></a></div>
+                  <div><a href="/datasets/nexusstc" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/nexusstc' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">Nexus/STC<!--TODO:TRANSLATE--></a></div>
+                  <div><a href="/datasets/oclc" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/oclc' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.worldcat.title') }}</a></div>
+                  <div><a href="/datasets/ol" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/ol' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.openlib.title') }}</a></div>
+                  <div><a href="/datasets/other_metadata" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/other_metadata' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">Other metadata scrapes<!--TODO:TRANSLATE--></a></div>
+                  <div><a href="/datasets/scihub" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/scihub' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.scihub.title') }}</a></div>
+                  <div><a href="/datasets/upload" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/upload' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.upload.title') }}</a></div>
+                  <div><a href="/datasets/zlib" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/datasets/zlib' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-7{% else %}pl-8{% endif %}">{{ gettext('page.datasets.zlib.title') }}</a></div>
+              {% endif %}
+              <div><a href="/torrents" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/torrents' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.torrents') }} {% if (not is_footer) %}{% if header_active.startswith('home/torrents') %}<span class="icon-[material-symbols--arrow-drop-down] absolute text-md mt-[4px] ml-[1px]"></span>{% else %}<span class="icon-[ri--arrow-drop-right-fill] absolute text-lg mt-[2px] ml-[-2px]"></span>{% endif %}{% endif %}</a></div>
+              {% if (not is_footer) and header_active.startswith('home/torrents') %}
+                {% for toplevel, groups in all_torrents_data.small_file_dicts_grouped.items() %}
+                  <div class="text-sm pl-8 pr-4 py-[2px] break-all text-xs font-bold text-black">{% if toplevel == 'managed_by_aa' %}Managed by AA{% elif toplevel == 'external' %}External Collections{% elif toplevel == 'other_aa' %}Other Torrents by AA{% else %}Other External Torrents{% endif %}</div>
+                  {% for group, small_files in groups.items() %}
+                    <div><a href="/torrents/{{ group }}" class="custom-a block hover:text-black hover:bg-gray-300 text-xs pr-4 py-[2px] break-all {% if (not is_footer) and header_active == ('home/torrents/' + group) %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-11{% else %}pl-12{% endif %}">{{ group }}</a></div>
+                  {% endfor %}  
+                {% endfor %}
+              {% endif %}
+              <div><a href="/llm" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/llm' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.llm_data') }}</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black">{{ gettext('layout.index.footer.list2.header') }}</div>
+              <div><a href="/contact" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/contact' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('page.contact.title') }}</a></div>
+              <div><a target="_blank" href="/blog" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == ' ' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.annasblog') | replace('↗', '') }} ↗</a></div>
+              <div><a target="_blank" href="https://www.reddit.com/r/Annas_Archive" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == ' ' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.footer.list2.reddit') }} ↗</a></div>
+              <div><a target="_blank" href="https://matrix.to/#/#annas:archivecommunication.org" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == ' ' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}"><!--TODO:TRANSLATE -->Matrix ↗</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Help out</div>
+              <div><a href="/metadata" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/metadata' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.improve_metadata') }}</a></div>
+              <div><a href="/volunteering" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/volunteering' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.volunteering') }}</a></div>
+              <div><a href="/about" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Project notice</a></div>
+            </div>
+
+            <div>
+              <div class="font-bold mx-4 mt-4 text-black"><!--TODO:TRANSLATE-->Development</div>
+              <div><a target="_blank" rel="noopener noreferrer" href="https://github.com/thekester/leas-archive" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Lea's Archive source code</a></div>
+              <div><a href="/security" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/security' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.header.nav.security') }}</a></div>
+              <div><a href="/copyright" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] {% if (not is_footer) and header_active == 'home/copyright' %}text-black font-bold bg-gray-300 border-l-4 border-l-[#0096ff] pl-3{% else %}pl-4{% endif %}">{{ gettext('layout.index.footer.list2.dmca_copyright') }}</a></div>
+
+              <div class="font-bold mx-4 mt-4 text-black">About this project</div>
+              <div><a href="/about" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Independent project notice</a></div>
+              <div><a target="_blank" rel="noopener noreferrer" href="https://github.com/thekester/leas-archive" class="custom-a block hover:text-black hover:bg-gray-300 text-sm pr-4 py-[2px] pl-4">Lea's Archive source code</a></div>
+            </div>
+
+            <div class="font-bold mt-1"></div>
+          {% endmacro %}
+
+          {% macro home_menu_label() %}
+            
+          {% endmacro %}
+
+          <script>
+            function topMenuToggle(event, className) {
+              const el = document.querySelector("." + className);
+              if (el.style.display === "block") {
+                el.style.display = "none";
+                el.setAttribute('aria-expanded', "false");
+              } else {
+                el.style.display = "block";
+                el.setAttribute('aria-expanded', "true");
+                function clickOutside(innerEvent) {
+                  if (!el.contains(innerEvent.target)) {
+                    el.style.display = "none";
+                    el.setAttribute('aria-expanded', "false")
+                    document.removeEventListener('click', clickOutside);
+                    innerEvent.preventDefault();
+                    return false;
+                  }
+                }
+                setTimeout(function() {
+                  document.addEventListener('click', clickOutside);
+                }, 0);
+              }
+              event.preventDefault();
+              return false;
+            }
+          </script>
+         
+          <div class="header-bar" data-testid="header-bar">
+            <div class="header-links flex relative z-20">
+              <a href="/" aria-expanded="false" onclick="topMenuToggle(event, 'js-top-menu-home')" class="sm:hidden header-link-first {{ 'header-link-active' if header_active.startswith('home') or header_active.startswith('account') }}" style="margin-right: 24px;">
+                <span class="header-link-normal">
+                  {% if header_active == 'home/scidb' %}🧬&nbsp;{{ gettext('page.home.scidb.header') }}
+                  {% elif header_active == 'home/faq' %}{{ gettext('layout.index.header.nav.faq') }}
+                  {% elif header_active == 'home/contact' %}{{ gettext('page.contact.title') }}
+                  {% elif header_active == 'home/metadata' %}{{ gettext('layout.index.header.nav.improve_metadata') }}
+                  {% elif header_active == 'home/volunteering' %}{{ gettext('layout.index.header.nav.volunteering') }}
+                  {% elif header_active.startswith('home/datasets') %}{{ gettext('layout.index.header.nav.datasets') }}
+                  {% elif header_active.startswith('home/torrents') %}{{ gettext('layout.index.header.nav.torrents') }}
+                  {% elif header_active == 'home/activity' %}{{ gettext('layout.index.header.nav.activity') }}
+                  {% elif header_active == 'home/codes' %}{{ gettext('layout.index.header.nav.codes') }}
+                  {% elif header_active == 'home/llm' %}{{ gettext('layout.index.header.nav.llm_data') }}
+                  {% elif header_active == 'account/profile' %}{{ gettext('layout.index.header.nav.public_profile') }}
+                  {% elif header_active == 'account/downloaded' %}{{ gettext('layout.index.header.nav.downloaded_files') }}
+                  {% elif header_active == 'account/donations' %}{{ gettext('layout.index.header.nav.my_donations') }}
+                  {% elif header_active == 'account' %}{{ gettext('layout.index.header.nav.account') }}
+                  {% else %}{{ gettext('layout.index.header.nav.home') }}{% endif %}
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+                <span class="header-link-bold">
+                  {% if header_active == 'home/scidb' %}🧬&nbsp;{{ gettext('page.home.scidb.header') }}
+                  {% elif header_active == 'home/faq' %}{{ gettext('layout.index.header.nav.faq') }}
+                  {% elif header_active == 'home/contact' %}{{ gettext('page.contact.title') }}
+                  {% elif header_active == 'home/metadata' %}{{ gettext('layout.index.header.nav.improve_metadata') }}
+                  {% elif header_active == 'home/volunteering' %}{{ gettext('layout.index.header.nav.volunteering') }}
+                  {% elif header_active.startswith('home/datasets') %}{{ gettext('layout.index.header.nav.datasets') }}
+                  {% elif header_active.startswith('home/torrents') %}{{ gettext('layout.index.header.nav.torrents') }}
+                  {% elif header_active == 'home/activity' %}{{ gettext('layout.index.header.nav.activity') }}
+                  {% elif header_active == 'home/codes' %}{{ gettext('layout.index.header.nav.codes') }}
+                  {% elif header_active == 'home/llm' %}{{ gettext('layout.index.header.nav.llm_data') }}
+                  {% elif header_active == 'account/profile' %}{{ gettext('layout.index.header.nav.public_profile') }}
+                  {% elif header_active == 'account/downloaded' %}{{ gettext('layout.index.header.nav.downloaded_files') }}
+                  {% elif header_active == 'account/donations' %}{{ gettext('layout.index.header.nav.my_donations') }}
+                  {% elif header_active == 'account' %}{{ gettext('layout.index.header.nav.account') }}
+                  {% else %}{{ gettext('layout.index.header.nav.home') }}{% endif %}
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+              </a>
+              <a href="/" class="hidden sm:inline header-link-first {{ 'header-link-active' if header_active.startswith('home') }}">
+                <span class="header-link-normal">
+                  {{ gettext('layout.index.header.nav.home') }}
+                </span>
+                <span class="header-link-bold">
+                  {{ gettext('layout.index.header.nav.home') }}
+                </span>
+              </a>
+              <div class="absolute -left-1 top-full text-[#555] bg-[#f2f2f2] drop-shadow-lg js-top-menu-home hidden" style="box-shadow: 0px 0px 2px #00000040">
+                {{ sidebar_and_footer(False) }}
+              </div>
+              <a href="/search" class="{{ 'header-link-active' if header_active == 'search' }}"><span class="header-link-normal">{{ gettext('layout.index.header.nav.search') }}</span><span class="header-link-bold">{{ gettext('layout.index.header.nav.search') }}</span></a>
+            </div>
+            {% if not g.hide_search_bar %}
+              <form class="header-search hidden sm:flex" action="/search" method="get" role="search">
+                <input class="js-slash-focus rounded-full" name="q" type="search" placeholder="{{ gettext('common.search.placeholder') }}" value="{{search_input}}" title="Focus: '/' Scroll search results: 'j', 'k'">
+              </form>
+            {% endif %}
+            <div class="header-links header-links-right relative z-10 ml-auto items-center hidden sm:flex">
+              <a href="/account"><span class="header-link-normal">{{ gettext('layout.index.header.nav.account') }}</span><span class="header-link-bold">{{ gettext('layout.index.header.nav.account') }}</span></a>
+            </div>
+            <!-- <div class="header-links header-links-right relative z-10 ml-auto items-center flex">
+              <a href="#" aria-expanded="false" onclick="topMenuToggle(event, 'js-top-menu-login')" class="header-link-first {{ 'header-link-active' if header_active.startswith('account') }} [html.aa-logged-in_&]:hidden">
+                <span class="header-link-normal">
+                  {{ gettext('layout.index.header.nav.login_register') }}
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+                <span class="header-link-bold">
+                  {{ gettext('layout.index.header.nav.login_register') }}
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+              </a>
+              <div class="absolute right-0 top-full bg-[#f2f2f2] px-4 shadow js-top-menu-login hidden">
+                <a class="custom-a block py-1 {% if header_active == 'account' %}font-bold text-black{% else %}text-black/64{% endif %} hover:text-black" href="/login">{{ gettext('layout.index.header.nav.login_register') }}</a>
+              </div>
+              <a href="#" aria-expanded="false" onclick="topMenuToggle(event, 'js-top-menu-account')" class="header-link-first {{ 'header-link-active' if header_active.startswith('account') }} [html:not(.aa-logged-in)_&]:hidden" style="margin-right: 8px;">
+                <span class="header-link-normal">
+                  {% if header_active == 'account/profile' %}{{ gettext('layout.index.header.nav.public_profile') }}
+                  {% elif header_active == 'account/downloaded' %}{{ gettext('layout.index.header.nav.downloaded_files') }}
+                  {% elif header_active == 'account/donations' %}{{ gettext('layout.index.header.nav.my_donations') }}
+                  {% else %}{{ gettext('layout.index.header.nav.account') }}{% endif %}
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+                <span class="header-link-bold">
+                  {% if header_active == 'account/profile' %}{{ gettext('layout.index.header.nav.public_profile') }}
+                  {% elif header_active == 'account/downloaded' %}{{ gettext('layout.index.header.nav.downloaded_files') }}
+                  {% elif header_active == 'account/donations' %}{{ gettext('layout.index.header.nav.my_donations') }}
+                  {% else %}{{ gettext('layout.index.header.nav.account') }}{% endif %}
+                  <span class="icon-[material-symbols--arrow-drop-down] absolute text-lg mt-[3px] -ml-px"></span>
+                </span>
+              </a>
+              <div class="absolute right-0 top-full bg-[#f2f2f2] px-4 shadow js-top-menu-account hidden">
+                <a class="custom-a block py-1 {% if header_active == 'account' %}font-bold text-black{% else %}text-black/64{% endif %} hover:text-black" href="/account">{{ gettext('layout.index.header.nav.account') }}</a>
+                <a class="custom-a block py-1 {% if header_active == 'account/profile' %}font-bold text-black{% else %}text-black/64{% endif %} hover:text-black" href="/account/profile">{{ gettext('layout.index.header.nav.public_profile') }}</a>
+                <a class="custom-a block py-1 {% if header_active == 'account/downloaded' %}font-bold text-black{% else %}text-black/64{% endif %} hover:text-black" href="/account/downloaded">{{ gettext('layout.index.header.nav.downloaded_files') }}</a>
+              </div>
+            </div> -->
+          </div>
+        </div>
+      </div>
+      <main class="main">{% if header_active.startswith('home') or header_active.startswith('account') %}<div class="main-menu hidden sm:block py-2 text-[#555]">
+        {{ sidebar_and_footer(False) }}
+      </div>{% endif %}<div class="main-inner">{% if g.live_debug %}<div class="bg-red-100 p-2 inline-block mb-4 text-xs font-bold rounded">⚙️ LIVE/DEBUG version of this page. 🔨</div>{% endif %}{% block body %}{% endblock %}</div></main>
+      <footer class="bg-black/5 text-[#777]" style="box-shadow: 0px 0px 7px rgb(0 0 0 / 30%)">
+        <div class="max-w-[1280px] mx-auto p-[12px] leading-relaxed flex flex-col sm:flex-row sm:flex-wrap justify-between">
+          {{ sidebar_and_footer(True) }}
+        </div>
+      </footer>
+    {% endblock %}
+
+    <!-- Let's not use any of this redirecting, since we don't have at-edge caching anymore. -->
+    {% if False %}
+      <script type="module">
+          // Possible domains we can encounter:
+          const validDomains = [
+            {% for domain in g.valid_other_domains %}
+                {% if 'localhost' not in domain %}
+                {% if '-' in domain %}
+                  {% set domain_parts = domain.split('-') %}
+                  "{{ domain_parts[0] }}-" + "{{ domain_parts[1] }}",
+                {% else %}
+                  "{{ domain }}",
+                {% endif %}
+                {% endif %}
+            {% endfor %}
+          ];
+
+          const domainsToReplace = [...validDomains, window.baseDomain];
+          // For checking and redirecting if our current host is down (but if Cloudflare still responds).
+          const initialCheckMs = 0;
+          const intervalCheckOtherDomains = 10000;
+          const domainsToNavigateTo = validDomains;
+          // For testing:
+          // const domainsToNavigateTo = ["localtest.me:8000", "testing_redirects.localtest.me:8000"];
+
+          // const isInvalidDomain = false;
+          // const isInvalidDomain = true;
+          const isInvalidDomain = !validDomains.includes(window.baseDomain);
+          if (isInvalidDomain) {
+            console.warn(`Invalid domain: ${window.baseDomain}. Valid: ${validDomains.join(', ')}`);
+            // If the domain is invalid, replace window.baseDomain first, in case the domain
+            // is something weird like 'weird.annas-archive.gl'.
+            domainsToReplace.unshift(window.baseDomain);
+          }
+
+          // First, set the mirror links at the bottom of the page.
+          const loc = window.location.toString();
+          const currentDomainToReplace = domainsToReplace.find(domain => loc.includes(domain)) || "localtest.me";
+
+          {% for domain in g.valid_other_domains %}
+            {% if ('localhost' not in domain) and 'localtest' not in domain %}
+              for (const el of document.querySelectorAll(".js-{{ domain.replace('.', '-') }}")) {
+                {% if '-' in domain %}
+                  {% set domain_parts = domain.split('-') %}
+                  el.href = loc.replace(currentDomainToReplace, "{{ domain_parts[0] }}-" + "{{ domain_parts[1] }}");
+                {% else %}
+                  el.href = loc.replace(currentDomainToReplace, "{{ domain }}");
+                {% endif %}
+              }
+            {% endif %}
+          {% endfor %}
+
+          // Use the new domain in all links and forms.
+          let areUsingOtherDomain = false;
+          function useOtherDomain(domain) {
+            if (areUsingOtherDomain) {
+              return;
+            }
+            areUsingOtherDomain = true;
+            if (isInvalidDomain) {
+              const newLoc = loc.replace(currentDomainToReplace, domain);
+              if (newLoc !== loc) {
+                window.location = newLoc;
+                return;
+              }
+            }
+            const newOrigin = window.location.origin.replace(currentDomainToReplace, domain);
+            for (const el of document.querySelectorAll("a")) {
+              el.href = el.href.replace(currentDomainToReplace, domain);
+            }
+            for (const el of document.querySelectorAll("form")) {
+              el.action = el.action.replace(currentDomainToReplace, domain);
+            }
+          }
+          // useOtherDomain('annas-archive.gl'); // For testing.
+
+          function getRandomString() {
+            return Math.random() + "." + Math.random() + "." + Math.random();
+          }
+
+          // Check if there are other domains that are still up. Use the first one that responds.
+          let foundOtherDomain = false;
+          function checkOtherDomains() {
+            console.log('checkOtherDomains');
+            if (foundOtherDomain) {
+              return;
+            }
+            const otherFetchOptions = { mode: "cors", method: "GET", credentials: "omit", cache: "no-cache", redirect: "error" };
+            for (const domain of domainsToNavigateTo) {
+              if (currentDomainToReplace !== domain) {
+                fetch('//' + domain + '/dyn/up/?' + getRandomString(), otherFetchOptions).then(function(response) {
+                  if (foundOtherDomain) {
+                    return;
+                  }
+                  if (!(response.status >= 500 && response.status <= 599)) {
+                    foundOtherDomain = true;
+                    useOtherDomain(domain);
+                  }
+                }).catch(function() {
+                  // Ignore.
+                });
+              }
+            }
+          }
+
+          // If we're not on a valid domain, try to go to a valid domain.
+          if (isInvalidDomain) {
+            checkOtherDomains();
+            // Keep checking in case one comes online.
+            setInterval(checkOtherDomains, intervalCheckOtherDomains);
+          } else {
+            // Keep checking the current domain once, to see if it's still up.
+            function checkCurrentDomain() {
+              const currentFetchOptions = { method: "GET", credentials: "same-origin", cache: "no-cache", redirect: "error" };
+              fetch('/dyn/up/?' + getRandomString(), currentFetchOptions).then(function(response) {
+                // Only do something in the case of an actual error code from Cloudflare, not if the users network is bad.
+                if (response.status >= 500 && response.status <= 599) {
+                  checkOtherDomains();
+                  // Keep checking in case one comes online.
+                  setInterval(checkOtherDomains, intervalCheckOtherDomains);
+                }
+                if (response.status === 200) {
+                  return response.json().then(function(jsonResponse) {
+                    window.globalUpdateAaLoggedIn(jsonResponse.aa_logged_in);
+                  });
+                }
+              }).catch(function() {
+                // Ignore; see above.
+              });
+            }
+            setTimeout(checkCurrentDomain, initialCheckMs);
+          }
+      </script>
+    {% endif %}
+  </body>
+</html>

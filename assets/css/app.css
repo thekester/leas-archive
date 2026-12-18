@@ -1,0 +1,178 @@
+/*
+ * Your custom CSS goes here but before adding a lot of CSS check this out:
+ *   https://tailwindcss.com/docs/extracting-components
+*/
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+:root {
+--header-link-spacing: 12px;
+}
+select, input, a, button, textarea {
+outline-color: #00000055;
+}
+html, body {
+min-height: 100%;
+display: flex;
+flex-direction: column;
+position: relative;
+}
+.main {
+max-width: 1280px;
+margin: 0 auto;
+width: 100%;
+flex-grow: 1;
+display: flex;
+}
+.main-menu {
+width: 200px;
+flex-shrink: 0;
+margin-right: 20px;
+background: #f2f2f2;
+}
+.main-inner {
+padding: 20px 10px;  
+min-width: 0;
+width: 100%;
+}
+.header {
+background: #f2f2f2;
+box-shadow: 0px 0px 7px rgb(0 0 0 / 30%);
+position: relative;
+}
+.header-inner {
+max-width: 1280px;
+margin: 0 auto;
+padding-left: 12px;
+padding-bottom: 12px;
+padding-right: 12px;
+}
+.header-inner-top {
+display: flex;
+align-items: center;
+justify-content: space-between;
+}
+.header-inner a:not(.custom-a), .header-inner a:not(.custom-a):visited {
+text-decoration: none;
+color: #000000a3;
+}
+.header-inner a:not(.custom-a):hover, .header-inner a:not(.custom-a):focus {
+color: black;
+}
+.header-inner h1 {
+line-height: 1;
+font-weight: 900;
+}
+.header-bar {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+margin-bottom: -4px;
+}
+.header-links {
+flex-shrink: 0;
+white-space: nowrap;
+flex-wrap: wrap;
+max-width: 100%;
+}
+.header-links > a {
+margin-right: var(--header-link-spacing);
+padding-bottom: 0px;
+margin-top: 6px;
+margin-bottom: 2px;
+position: relative;
+border-bottom: 3px solid transparent;
+}
+.header-links-right > a {
+margin-left: var(--header-link-spacing);
+margin-right: 0;
+}
+.header-links-right > a.header-link-first {
+margin-left: 0;
+}
+.header-links > a.header-link-first .header-link-normal {
+left: 0;
+transform: none;
+}
+.header-link-normal {
+position: absolute;
+left: 50%;
+transform: translateX(-50%);
+}
+.header-link-bold {
+font-weight: bold;
+visibility: hidden;
+}
+.header-links > a.header-link-active {
+color: black;
+border-bottom-color: #0095ff;
+}
+.header-links > a.header-link-active > .header-link-normal {
+visibility: hidden;
+}
+.header-links > a.header-link-active > .header-link-bold {
+visibility: visible;
+}
+.header-search {
+flex-grow: 1;
+margin-left: auto;
+max-width: 400px;
+/*margin-right: var(--header-link-spacing);*/
+margin-right: auto;
+}
+.header-search > input {
+flex-grow: 1;
+border: none;
+outline-offset: -1px;
+padding: 0 0.75em 1px;
+font-size: 0.9em;
+height: 2em;
+background: white;
+outline-style: none;
+outline-width: 2px;
+position: relative;
+top: 1px;
+}
+.header-search > input:focus {
+outline-style: solid;
+}
+a:not(.custom-a), a:not(.custom-a):visited {
+color: #777;
+text-decoration: underline;
+}
+a:not(.custom-a):hover, a:not(.custom-a):focus {
+color: #333;
+}
+a.anna, a.anna:visited {
+color: #008df0;
+text-decoration: underline;
+}
+a.anna:hover, a.anna:focus {
+color: #0070c0;
+}
+form {
+margin-block-end: 0;
+}
+@keyframes header-ping {
+75%, 100% {
+transform: scale(2);
+opacity: 0;
+}
+}
+@keyframes scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+input[type="text"],input[type="search"],select {
+  border: 1px solid rgba(255,255,255,0.5);
+}
+[data-content]:before {
+content: attr(data-content);
+}
