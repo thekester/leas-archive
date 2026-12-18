@@ -30,7 +30,6 @@ let rawResults = [];
 let currentQuery = "";
 let currentPage = 1;
 let remoteCount = 0;
-let remoteTotal = 0;
 let remoteSourceStats = {};
 let failedSources = [];
 let activeSearch = 0;
@@ -525,7 +524,6 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   externalSearchUrl = term.length >= 2 ? openLibrarySearchUrl(term) : "";
   rawResults = localMatches;
   remoteCount = 0;
-  remoteTotal = 0;
   remoteSourceStats = {};
   failedSources = [];
   statusOverride = "";
@@ -587,7 +585,6 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   });
   rawResults = [...localMatches, ...remote];
   remoteCount = remoteSourceStats.openlibrary?.matched || 0;
-  remoteTotal = remoteSourceStats.openlibrary?.total || 0;
   currentPage = requestedPage;
   statusOverride = settled.length && failedSources.length === settled.length
     ? t("Public catalogues are unavailable · showing local results", "Les catalogues publics sont indisponibles · résultats locaux affichés")
@@ -691,7 +688,6 @@ fetch("catalog.json")
       currentQuery = "";
       rawResults = catalog;
       remoteCount = 0;
-      remoteTotal = 0;
       renderResults();
     }
   })
