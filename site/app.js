@@ -168,7 +168,9 @@ async function runSearch(rawTerm) {
     const remote = openLibraryRecords(Array.isArray(data.docs) ? data.docs : [])
       .filter((book) => !localTitles.has(normalize(book.title)));
     const merged = [...localMatches, ...remote];
-    const status = `${merged.length} résultat${merged.length === 1 ? "" : "s"} · ${localMatches.length} local${localMatches.length === 1 ? "" : "s"}, ${remote.length} Open Library`;
+    const displayed = `${merged.length} référence${merged.length === 1 ? "" : "s"} affichée${merged.length === 1 ? "" : "s"}`;
+    const localStatus = `${localMatches.length} notice locale${localMatches.length === 1 ? "" : "s"}`;
+    const status = `${displayed} · ${localStatus} · ${remote.length} Open Library`;
     render(merged, {
       status,
       emptyMessage: "Aucun résultat avec accès complet public trouvé dans ces catalogues.",
