@@ -106,7 +106,16 @@
     .catalog-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 2px 9px; }
     .catalog-heading h2 { margin: 0; font-size: 1.2rem; }
     #count { color: var(--muted); font-size: .9rem; }
-    .book-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .result-browser { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .filter-panel { padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+    .filter-panel h3 { margin: 0 0 12px; font-size: 1rem; }
+    .filter-field { display: block; margin: 0 0 12px; }
+    .filter-field span { display: block; margin-bottom: 4px; font-weight: 650; }
+    .filter-field select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-strong); color: var(--ink); }
+    .filter-panel button { width: 100%; padding: 9px 12px; border: 0; border-radius: 7px; background: var(--accent); color: white; font-weight: 700; cursor: pointer; }
+    .filter-panel button:hover, .pagination button:not(:disabled):hover { background: var(--accent-hover); }
+    .filter-note { margin: 12px 0 0; color: var(--muted); font-size: .82rem; }
+    .book-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .book { min-width: 0; padding: 14px 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
     .book h3 { margin: 0 0 2px; font-size: 1rem; line-height: 1.35; }
     .book .authors, .book .description, .book .subjects { margin: 0; color: var(--muted); font-size: .9rem; }
@@ -117,7 +126,12 @@
     .book-links a { color: #85cafa; }
     :root[data-theme="light"] .book-links a { color: #075f98; }
     .empty { grid-column: 1 / -1; padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
-    .empty-link { grid-column: 1 / -1; justify-self: center; }
+    .empty-link { display: inline-block; margin: 0 auto; }
+    .result-limit { grid-column: 1 / -1; margin: 2px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--panel-strong); color: var(--muted); font-size: .88rem; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; }
+    .pagination button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); cursor: pointer; }
+    .pagination button:disabled { opacity: .48; cursor: not-allowed; }
+    #page-label { color: var(--muted); font-size: .9rem; }
     .catalog-note { margin: 10px 2px 0; color: var(--muted); font-size: .85rem; }
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding: 17px 0 30px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
     dialog { width: min(520px, calc(100% - 28px)); padding: 0; border: 1px solid #4d5960; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
@@ -150,7 +164,7 @@
       .side-nav .side-group { display: contents; }
       .side-nav h2 { width: 100%; margin-top: 6px; }
       .side-group a { padding: 4px 9px; }
-      .book-grid { grid-template-columns: 1fr; }
+      .result-browser { grid-template-columns: 1fr; }
       .panel { padding: 15px; }
     }
     @media (prefers-reduced-motion: no-preference) {
@@ -158,7 +172,7 @@
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
@@ -273,8 +287,44 @@
         </div>
 
         <section class="catalog-section" id="catalogue" aria-labelledby="catalogue-title">
-          <div class="catalog-heading"><h2 id="catalogue-title">Références trouvées</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
-          <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
+          <div class="catalog-heading"><h2 id="catalogue-title">Résultats de recherche</h2><span id="count" aria-live="polite">Chargement du catalogue…</span></div>
+          <div class="result-browser">
+            <form class="filter-panel" id="filters-form" aria-label="Filtrer les résultats">
+              <h3>Affiner</h3>
+              <label class="filter-field" for="sort-filter"><span>Trier</span>
+                <select id="sort-filter" name="sort">
+                  <option value="relevance">Pertinence</option>
+                  <option value="title">Titre A à Z</option>
+                  <option value="newest">Plus récent</option>
+                  <option value="oldest">Plus ancien</option>
+                </select>
+              </label>
+              <label class="filter-field" for="language-filter"><span>Langue</span>
+                <select id="language-filter" name="language">
+                  <option value="all">Toutes les langues</option>
+                  <option value="en">Anglais</option>
+                  <option value="fr">Français</option>
+                </select>
+              </label>
+              <label class="filter-field" for="source-filter"><span>Catalogue</span>
+                <select id="source-filter" name="source">
+                  <option value="all">Toutes les sources</option>
+                  <option value="openstax">OpenStax</option>
+                  <option value="openlibrary">Open Library</option>
+                </select>
+              </label>
+              <button type="submit">Appliquer les filtres</button>
+              <p class="filter-note">Le format de fichier n’est pas indiqué ici : ce site n’héberge pas de fichiers.</p>
+            </form>
+            <div class="results-main">
+              <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
+              <nav class="pagination" id="pagination" aria-label="Pagination" hidden>
+                <button id="previous-page" type="button">← Précédent</button>
+                <span id="page-label"></span>
+                <button id="next-page" type="button">Suivant →</button>
+              </nav>
+            </div>
+          </div>
           <p class="catalog-note">Les recherches Open Library sont limitées aux notices qu’Open Library signale en accès complet public. Ce statut ne garantit pas les droits de réutilisation dans tous les pays ; vérifie la fiche source. Lea’s Archive ne copie ni n’héberge les fichiers.</p>
         </section>
 
