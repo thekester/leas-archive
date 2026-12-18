@@ -22,6 +22,8 @@ const noticeDialog = document.querySelector("#notice-dialog");
 const noticeButton = document.querySelector("#acknowledge-notice");
 const themeToggle = document.querySelector("#theme-toggle");
 const languageToggle = document.querySelector("#language-toggle");
+const homeNavLink = document.querySelector("#nav-home");
+const searchNavLink = document.querySelector("#nav-search");
 const pageSize = 10;
 let catalog = [];
 let rawResults = [];
@@ -44,6 +46,7 @@ const frenchCopy = new Map(Object.entries({
   "I understand, continue": "J’ai compris, continuer", "View source code": "Voir le code source",
   "Independent catalogue of open resources": "Catalogue indépendant de ressources ouvertes",
   "Catalogue search": "Recherche de notices", "7 local + Open Library": "7 locales + Open Library",
+  "Search open textbooks and public bibliographic records from one independent catalogue.": "Recherche des manuels ouverts et des notices bibliographiques publiques depuis un catalogue indépendant.",
   "textbooks indexed locally": "manuels indexés localement", "no files hosted here": "aucun fichier hébergé ici",
   "Share Lea’s Archive": "Partager Lea’s Archive", "Share this free catalogue and its open-source code.": "Fais découvrir ce catalogue gratuit et son code ouvert.",
   "Source code": "Code source", "Project notice": "Avis du projet", "Contribute": "Proposer une contribution",
@@ -58,6 +61,7 @@ const frenchCopy = new Map(Object.entries({
   "Astronomy": "Astronomie", "Chemistry": "Chimie", "Economics": "Économie", "Physics": "Physique", "Law": "Droit",
   "Independent project": "Projet sans affiliation", "Lea’s Archive is not the real Anna’s Archive. Its name, design, and identity remain distinct. No account, donations, subscriptions, or payments.": "Lea’s Archive n’est pas le vrai Anna’s Archive. Le nom, le graphisme et l’identité de ce site restent distincts. Pas de compte, de don, d’abonnement ni de paiement.",
   "Search results": "Résultats de recherche", "Title, author, subject…": "Titre, auteur, sujet…",
+  "Popular categories": "Catégories populaires", "All subjects": "Tous les sujets", "5 subjects": "5 sujets",
   "Filter results": "Filtrer les résultats", "Filters": "Affiner", "Sort": "Trier", "Best match": "Pertinence",
   "Title A to Z": "Titre A à Z", "Newest": "Plus récent", "Oldest": "Plus ancien", "Language": "Langue",
   "All languages": "Toutes les langues", "English": "Anglais", "French": "Français", "Source": "Catalogue",
@@ -105,8 +109,8 @@ function applyLanguage(language) {
     if (trimmed) node.nodeValue = node.nodeValue.replace(trimmed, translated);
   }
   const attributes = siteLanguage === "fr"
-    ? [["#top-query", "placeholder", "Search the catalogue", "Rechercher dans le catalogue"], ["#query", "placeholder", "Title, author, ISBN, subject…", "Titre, auteur, ISBN, sujet…"], ["#catalog-query", "placeholder", "Title, author, subject…", "Titre, auteur, sujet…"], ["#language-toggle", "aria-label", "Show the site in English", "Afficher le site en anglais"], ["#theme-toggle", "aria-label", "Switch to light theme", "Activer le thème clair"], [".nav-links", "aria-label", "Main navigation", "Navigation principale"], [".side-nav", "aria-label", "Secondary navigation", "Navigation secondaire"], [".archive-strip", "aria-label", "Catalogue sources", "Sources du catalogue"], [".share-panel", "aria-label", "Share the project", "Partager le projet"], [".pill-list", "aria-label", "Filter by subject", "Filtrer par sujet"], ["#pagination", "aria-label", "Pagination", "Pagination"], ["#filters-form", "aria-label", "Filter results", "Filtrer les résultats"]]
-    : [["#top-query", "placeholder", "Rechercher dans le catalogue", "Search the catalogue"], ["#query", "placeholder", "Titre, auteur, ISBN, sujet…", "Title, author, ISBN, subject…"], ["#catalog-query", "placeholder", "Titre, auteur, sujet…", "Title, author, subject…"], ["#language-toggle", "aria-label", "Afficher le site en anglais", "Show the site in English"], ["#theme-toggle", "aria-label", "Activer le thème clair", "Switch to light theme"], [".nav-links", "aria-label", "Navigation principale", "Main navigation"], [".side-nav", "aria-label", "Navigation secondaire", "Secondary navigation"], [".archive-strip", "aria-label", "Sources du catalogue", "Catalogue sources"], [".share-panel", "aria-label", "Partager le projet", "Share the project"], [".pill-list", "aria-label", "Filtrer par sujet", "Filter by subject"], ["#pagination", "aria-label", "Pagination", "Pagination"], ["#filters-form", "aria-label", "Filtrer les résultats", "Filter results"]];
+    ? [["#top-query", "placeholder", "Search the catalogue", "Rechercher dans le catalogue"], ["#query", "placeholder", "Title, author, ISBN, subject…", "Titre, auteur, ISBN, sujet…"], ["#catalog-query", "placeholder", "Title, author, subject…", "Titre, auteur, sujet…"], ["#language-toggle", "aria-label", "Show the site in English", "Afficher le site en anglais"], ["#theme-toggle", "aria-label", "Switch to light theme", "Activer le thème clair"], [".nav-links", "aria-label", "Main navigation", "Navigation principale"], [".side-nav", "aria-label", "Secondary navigation", "Navigation secondaire"], [".archive-strip", "aria-label", "Catalogue sources", "Sources du catalogue"], [".share-panel", "aria-label", "Share the project", "Partager le projet"], [".pill-list", "aria-label", "Filter by subject", "Filtrer par sujet"], ["#pagination", "aria-label", "Pagination", "Pagination"], ["#filters-form", "aria-label", "Filter results", "Filtrer les résultats"], [".category-panel .pill-list", "aria-label", "Filter by subject", "Filtrer par sujet"]]
+    : [["#top-query", "placeholder", "Rechercher dans le catalogue", "Search the catalogue"], ["#query", "placeholder", "Titre, auteur, ISBN, sujet…", "Title, author, ISBN, subject…"], ["#catalog-query", "placeholder", "Titre, auteur, sujet…", "Title, author, subject…"], ["#language-toggle", "aria-label", "Afficher le site en anglais", "Show the site in English"], ["#theme-toggle", "aria-label", "Activer le thème clair", "Switch to light theme"], [".nav-links", "aria-label", "Navigation principale", "Main navigation"], [".side-nav", "aria-label", "Navigation secondaire", "Secondary navigation"], [".archive-strip", "aria-label", "Sources du catalogue", "Catalogue sources"], [".share-panel", "aria-label", "Partager le projet", "Share the project"], [".pill-list", "aria-label", "Filtrer par sujet", "Filter by subject"], ["#pagination", "aria-label", "Pagination", "Pagination"], ["#filters-form", "aria-label", "Filtrer les résultats", "Filter results"], [".category-panel .pill-list", "aria-label", "Filtrer par sujet", "Filter by subject"]];
   for (const [selector, name, french, english] of attributes) {
     const target = document.querySelector(selector);
     if (target) target.setAttribute(name, siteLanguage === "fr" ? french : english);
@@ -142,6 +146,19 @@ function currentFilters() {
     language: languageFilter.value,
     source: sourceFilter.value,
   };
+}
+
+function updateActiveNavigation() {
+  const searching = Boolean(currentQuery);
+  homeNavLink.classList.toggle("active", !searching);
+  searchNavLink.classList.toggle("active", searching);
+  if (searching) {
+    homeNavLink.removeAttribute("aria-current");
+    searchNavLink.setAttribute("aria-current", "page");
+  } else {
+    searchNavLink.removeAttribute("aria-current");
+    homeNavLink.setAttribute("aria-current", "page");
+  }
 }
 
 function matchesLanguage(book, selectedLanguage) {
@@ -396,6 +413,7 @@ async function runSearch(rawTerm, { updateUrl = true, scroll = true } = {}) {
   const term = sanitizeQuery(rawTerm);
   const runId = ++activeSearch;
   currentQuery = term;
+  updateActiveNavigation();
   document.body.classList.toggle("search-active", Boolean(term));
   currentPage = updateUrl ? 1 : currentPage;
   const requestedPage = currentPage;

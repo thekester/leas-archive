@@ -63,6 +63,7 @@
     .archive-chip:nth-child(3) { border-color: #4b357c; background: #493078; }
     .archive-chip strong { display: block; font-size: .94rem; }
     .archive-chip span { display: block; font-size: .76rem; opacity: .9; }
+    .header-tagline { margin: 8px 0 0; color: var(--muted); }
     .share-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 9px 0 10px; padding: 15px 18px; border: 1px solid #255b7b; border-radius: 15px; background: var(--panel); }
     .share-panel h2 { margin: 0 0 3px; font-size: 1.02rem; }
     .share-panel p { margin: 0; color: var(--muted); }
@@ -113,12 +114,16 @@
     .catalog-search input { flex: 1; min-width: 0; padding: 10px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-strong); color: var(--ink); }
     .catalog-search button { padding: 9px 16px; border: 0; border-radius: 7px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
     .filter-panel { padding: 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+    .filter-sidebar { display: grid; gap: 14px; }
     .filter-panel h3 { margin: 0 0 12px; font-size: 1rem; }
     .filter-field { display: block; margin: 0 0 12px; }
     .filter-field span { display: block; margin-bottom: 4px; font-weight: 650; }
     .filter-field select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-strong); color: var(--ink); }
     .filter-panel button { width: 100%; padding: 9px 12px; border: 0; border-radius: 7px; background: var(--accent); color: white; font-weight: 700; cursor: pointer; }
     .filter-panel button:hover, .pagination button:not(:disabled):hover { background: var(--accent-hover); }
+    .category-panel .pill-list button { width: auto; padding: 5px 10px; border-color: var(--line); border-radius: 999px; background: var(--pill); color: var(--ink); font-size: .86rem; font-weight: 500; }
+    .category-panel .category-heading { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .category-panel .category-heading span { color: var(--muted); font-size: .82rem; }
     .filter-note { margin: 12px 0 0; color: var(--muted); font-size: .82rem; }
     .book-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .book { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 18px; min-width: 0; padding: 16px 18px; border: 1px solid var(--panel-strong); border-radius: 9px; background: var(--panel); box-shadow: 0 4px 14px #0002; }
@@ -187,7 +192,7 @@
       @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
     }
   </style>
-  <script defer src="app.js?v=8"></script>
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
   <dialog id="notice-dialog" aria-labelledby="notice-title" aria-describedby="notice-copy">
@@ -222,6 +227,7 @@
       <div class="archive-chip"><strong>OpenStax · 7</strong><span>textbooks indexed locally</span></div>
       <div class="archive-chip"><strong>Lea’s Archive</strong><span>no files hosted here</span></div>
     </div>
+    <p class="header-tagline">Search open textbooks and public bibliographic records from one independent catalogue.</p>
     <section class="share-panel" aria-label="Partager le projet">
       <div>
         <h2>Share Lea’s Archive</h2>
@@ -235,8 +241,8 @@
     </section>
     <div class="nav-row">
       <nav class="nav-links" aria-label="Navigation principale">
-        <a class="active" href="#top">Home</a>
-        <a href="#catalogue">Catalogue</a>
+        <a class="active" id="nav-home" href="#top">Home</a>
+        <a id="nav-search" href="#catalogue">Search</a>
         <a href="blog.html">Blog</a>
       </nav>
       <form class="nav-search" id="top-search-form" role="search">
@@ -310,6 +316,7 @@
             <button type="submit">Search</button>
           </form>
           <div class="result-browser">
+            <div class="filter-sidebar">
             <form class="filter-panel" id="filters-form" aria-label="Filter results">
               <h3>Filters</h3>
               <label class="filter-field" for="sort-filter"><span>Sort</span>
@@ -337,6 +344,17 @@
               <button type="submit">Apply filters</button>
               <p class="filter-note">A record may describe a book without a free digital file. Check its source page for access details.</p>
             </form>
+            <section class="filter-panel category-panel" aria-labelledby="popular-filter-title">
+              <div class="category-heading"><h3 id="popular-filter-title">Popular categories</h3><span>5 subjects</span></div>
+              <div class="pill-list" aria-label="Filter by subject">
+                <button type="button" data-search="astronomy">Astronomy</button>
+                <button type="button" data-search="chemistry">Chemistry</button>
+                <button type="button" data-search="economics">Economics</button>
+                <button type="button" data-search="physics">Physics</button>
+                <button type="button" data-search="intellectual property">Law</button>
+              </div>
+            </section>
+            </div>
             <div class="results-main">
               <div class="book-grid" id="results" aria-live="polite" aria-busy="true"></div>
               <nav class="pagination" id="pagination" aria-label="Pagination" hidden>
